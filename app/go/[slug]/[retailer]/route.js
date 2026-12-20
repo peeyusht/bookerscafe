@@ -1,9 +1,9 @@
-import { getBook } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
 
 // Affiliate redirect: logs the click and forwards only to Amazon or Flipkart.
 export async function GET(_req, { params }) {
   const { slug, retailer } = await params;
-  const book = getBook(slug);
+  const book = (await getCatalogue()).books.find((b) => b.slug === slug);
   if (!book || !['amazon', 'flipkart'].includes(retailer)) return new Response('Not found', { status: 404 });
   let url;
   if (retailer === 'amazon') {

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { books, moods, languages, genres } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
 import { BookGrid, PageHead } from '@/components/ui';
 
 export const metadata = { title: 'Discover books', description: 'Browse books by genre, mood and language.' };
@@ -13,6 +13,7 @@ function href(params, key, value) {
 
 export default async function Discover({ searchParams }) {
   const sp = await searchParams;
+  const { books, moods, languages, genres } = await getCatalogue();
   const q = (sp.q || '').toString().trim().toLowerCase();
   const current = Object.fromEntries(['q', 'genre', 'mood', 'language'].filter((k) => sp[k]).map((k) => [k, String(sp[k])]));
   const results = books.filter((b) =>

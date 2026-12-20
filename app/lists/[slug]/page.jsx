@@ -1,18 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { lists, getList } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
 import { BuyButtons, Cover, PageHead, listBooks } from '@/components/ui';
-export function generateStaticParams() { return lists.map((l) => ({ slug: l.slug })); }
-export async function generateMetadata({ params }) { const { slug } = await params; const l = getList(slug); return l ? { title: l.title, description: l.intro } : {}; }
+export async function generateStaticParams() { return (await getCatalogue()).lists.map((l) => ({ slug: l.slug })); }
+export async function generateMetadata({ params }) { const { slug } = await params; const l = (await getCatalogue()).lists.find((x) => x.slug === slug); return l ? { title: l.title, description: l.intro } : {}; }
 export default async function ListPage({ params }) {
   const { slug } = await params;
-  const list = getList(slug);
+  const { books, lists } = await getCatalogue();
+  const list = lists.find((l) => l.slug === slug);
   if (!list) notFound();
   return (<>
     <PageHead eyebrow={list.tag} title={list.title} lead={list.intro} />
     <section className="wrap" style={{ paddingBottom: 72 }}>
       <ol className="numbered">
-        {listBooks(list).map(({ book, note }, i) => (
+        {listBooks(list, books).map(({ book, note }, i) => (
           <li key={book.slug}>
             <div style={{ width: 140 }}><Cover book={book} height={200} /></div>
             <div className="stack" style={{ flex: '1 1 320px', gap: 10 }}>

@@ -5,5 +5,6 @@ initBotId({
   protect: [
     { path: '/api/enquiry', method: 'POST' },
     { path: '/api/subscribe', method: 'POST' },
+    { path: '/admin/login', method: 'POST' },
   ],
 });

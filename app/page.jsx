@@ -1,16 +1,19 @@
 import Link from 'next/link';
-import { lists, moods, languages, classes, getBook } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
+import { classes } from '@/lib/data';
 import { BookCard, ListCard, NewsletterSoon } from '@/components/ui';
 import { NewsletterForm } from '@/components/forms';
 import { newsletterReady } from '@/lib/subscribers';
 
-export default function Home() {
-  const hero = ['the-god-of-small-things', 'godaan', 'train-to-pakistan'].map(getBook);
+export default async function Home() {
+  const { books, lists, moods, languages } = await getCatalogue();
+  const getBook = (slug) => books.find((b) => b.slug === slug);
+  const hero = ['the-god-of-small-things', 'godaan', 'train-to-pakistan'].map(getBook).filter(Boolean);
   const picks = [
     ['sacred-games', 'Same sharp look at power and class, on a bigger Mumbai canvas.'],
     ['serious-men', 'Dark, funny satire of a man gaming a rigged system.'],
     ['the-god-of-small-things', 'Another Booker winner about family, caste and a changing India.'],
-  ];
+  ].filter(([slug]) => getBook(slug));
   return (
     <>
       <section className="wrap hero">
@@ -63,10 +66,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="wrap section stack" style={{ gap: 32 }}>
+      {picks.length > 0 && <section className="wrap section stack" style={{ gap: 32 }}>
         <h2 style={{ fontSize: 40 }}>Because you liked <em>The White Tiger</em></h2>
         <div className="grid">{picks.map(([s, r]) => <BookCard key={s} book={getBook(s)} reason={r} />)}</div>
-      </section>
+      </section>}
 
       <section className="band">
         <div className="wrap section" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
