@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
-import { books } from '@/lib/data';
+import { inTag } from '@/lib/data';
 import { BookGrid, PageHead } from '@/components/ui';
 
-export default function TagPage({ kind, options, slug, label }) {
+export default function TagPage({ books, kind, options, slug, label }) {
   const opt = options.find((o) => o.slug === slug);
   if (!opt) notFound();
-  const match = books.filter((b) => (kind === 'mood' ? b.moods.includes(slug) : b[kind] === slug));
+  const match = books.filter((b) => inTag(b, kind, slug));
   return (
     <>
       <PageHead eyebrow={label} title={`${opt.name} books`} lead={`${match.length} hand-picked ${match.length === 1 ? 'book' : 'books'}.`} />

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { classes, hasClassList, lists } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
+import { classes, hasClassList } from '@/lib/data';
 import { ListCard, PageHead } from '@/components/ui';
 // Only /students/class-6 style addresses are valid.
 const classOf = (cls) => classes.find((c) => cls === `class-${c}`);
@@ -8,12 +9,14 @@ export function generateStaticParams() { return classes.map((c) => ({ cls: `clas
 export async function generateMetadata({ params }) {
   const { cls } = await params;
   const n = classOf(cls);
-  return n ? { title: `Class ${n} reading`, description: `Reading lists for Class ${n} students and their parents.`, ...(!hasClassList(n) && { robots: { index: false } }) } : {};
+  const { lists } = await getCatalogue();
+  return n ? { title: `Class ${n} reading`, description: `Reading lists for Class ${n} students and their parents.`, ...(!hasClassList(lists, n) && { robots: { index: false } }) } : {};
 }
 export default async function ClassPage({ params }) {
   const { cls } = await params;
   const n = classOf(cls);
   if (!n) notFound();
+  const { lists } = await getCatalogue();
   const mine = lists.filter((l) => l.classLevel === n);
   return (<>
     <PageHead eyebrow="For students and parents" title={`Class ${n} reading`} lead="Books by subject that make the syllabus come alive." />

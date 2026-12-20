@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { classes, lists } from '@/lib/data';
+import { getCatalogue } from '@/lib/catalogue';
+import { classes } from '@/lib/data';
 import { ListCard, PageHead } from '@/components/ui';
 export const metadata = { title: 'Reading for students', description: 'Reading lists by class and subject, for students and parents.' };
-export default function Students() {
+export default async function Students() {
+  const { lists } = await getCatalogue();
   const classLists = lists.filter((l) => l.audience === 'class');
   return (<>
     <PageHead eyebrow="For students and parents" title="Reading lists for every class" lead="Books that go beyond the textbook, picked by subject. Parents set up profiles; we never track children." />

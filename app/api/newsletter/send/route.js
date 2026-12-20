@@ -11,7 +11,7 @@ const fail = (error, status) => Response.json({ error }, { status });
 // Sends an approved issue. Each reader is claimed before sending, so a second click,
 // or carrying on after a limit, never emails anyone twice.
 export async function POST(req) {
-  const issue = issueFromToken((await req.json().catch(() => null))?.token);
+  const issue = await issueFromToken((await req.json().catch(() => null))?.token);
   if (!issue) return fail('This link is not valid. Please use the link in your latest preview.', 400);
   if (!newsletterReady()) return fail('The database or email is not set up.', 503);
   if (!isDue(issue)) return fail(`This issue can be sent from ${issueDate(issue)}.`, 409);
@@ -26,11 +26,11 @@ export async function POST(req) {
       if (!readers.length) {
         return sent ? Response.json({ ok: true, sent }) : fail('Everyone who confirmed already has this issue.', 409);
       }
-      const result = await sendBatch(readers.map(({ _id, token }) => ({
+      const result = await sendBatch(await Promise.all(readers.map(async ({ _id, token }) => ({
         to: _id,
-        ...renderIssue(issue, { token }),
+        ...await renderIssue(issue, { token }),
         headers: { 'List-Unsubscribe': `<${site}/api/unsubscribe?t=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      })), `batch-newsletter-${issue.number}/${sendId}`);
+      }))), `batch-newsletter-${issue.number}/${sendId}`);
       if (result === 'unknown') {
         return fail(`Sent to ${sent}. Resend stopped answering during the next ${readers.length}, so check those in Resend. Press the button again to send the rest.`, 502);
       }

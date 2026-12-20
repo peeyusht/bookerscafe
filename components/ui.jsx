@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { getBook } from '@/lib/data';
 
 export function Cover({ book, height = 220 }) {
   return (
@@ -56,8 +55,8 @@ export function BookGrid({ books }) {
   return <div className="grid">{books.map((b) => <BookCard key={b.slug} book={b} />)}</div>;
 }
 
-export function listBooks(list) {
-  return list.items.map(([slug, note]) => ({ book: getBook(slug), note })).filter((x) => x.book);
+export function listBooks(list, books) {
+  return list.items.map(([slug, note]) => ({ book: books.find((b) => b.slug === slug), note })).filter((x) => x.book);
 }
 
 // Shown in place of NewsletterForm until the database and email sender are connected.

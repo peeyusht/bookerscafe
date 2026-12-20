@@ -22,7 +22,7 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 | `CONTACT_EMAIL` | Public email shown on the contact page. With email set up, it also receives general questions and enquiries Anvay rejects |
 | `MONGODB_URI` | MongoDB Atlas cluster `bookerscafe` for subscribers, in the Atlas project `Bookerscafe`, with separate logins for production and development. Production uses the database `bookerscafe`; previews and local use `bookerscafe_dev` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sends email through Resend; the sender's domain must be verified there |
-| `NEWSLETTER_EDITOR`, `NEWSLETTER_SECRET` | Who gets the newsletter preview, and a long random secret that signs the approval link |
+| `NEWSLETTER_EDITOR`, `NEWSLETTER_SECRET` | The one person who can sign in to `/admin` and who gets the newsletter preview, and a long random secret that signs the approval link |
 | `SITE_URL` | Optional; base address for links in emails |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
@@ -30,15 +30,24 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 
 ## What works now
 
-- All public pages from the site plan, with a 12-book sample catalogue in `lib/data.js`
+- All public pages from the site plan
+- `/admin`: books, lists, newsletter issues and categories. See below
 - Taste quiz (client side), filters on `/discover`, affiliate redirect `/go/{book}/{amazon|flipkart}`
 - `/api/enquiry`: business enquiries (publisher, school, brand) are sent to Anvay's website intake as leads when `WEBSITE_INTAKE_SECRET` is set (every submission is a new lead; Anvay does not de-duplicate). If Anvay does not accept it, it is emailed to `CONTACT_EMAIL`; if that fails too, the visitor sees an error. General questions are emailed to `CONTACT_EMAIL`
 - Newsletter signup with email confirmation and unsubscribe. Until the database and email are set up, pages show a "coming soon" note; redeploy after setting them, as pages read the settings at build time
 - Vercel BotID on the enquiry and newsletter forms (`instrumentation-client.js`, `lib/bots.js`). It runs only on Vercel, so requests from scripts or `curl` are refused there
 
+## Admin area
+
+Sign in at `/admin` with the `NEWSLETTER_EDITOR` address. A link is emailed; it works once, for 15 minutes, and the session lasts 7 days.
+
+Content is in MongoDB (`books`, `lists`, `tags`, `issues`). Public pages are static and read it through a cache in `lib/catalogue.js`, which every save refreshes, so changes appear without a deploy. `lib/seed.js` is the starting content: it is copied into an empty database once and shown directly when there is no database.
+
+Every admin page and action must call `requireAdmin()` first.
+
 ## Friday newsletter
 
-1. Add the issue to `lib/issues.js`, dated the Friday it goes out, and deploy.
+1. Write the issue in `/admin`, dated the Friday it goes out.
 2. On Thursday and Friday, between 9:00 and 9:15 India time, the `newsletter-preview` schedule emails the next issue to `NEWSLETTER_EDITOR`. To get one now: `vercel schedules invoke newsletter-preview`.
 3. On or after the issue date, open the link in the preview and press Send. Nothing goes to readers until then.
 
@@ -48,6 +57,6 @@ Each reader is marked before their email is sent, so pressing Send again only re
 
 - A public archive of past newsletter issues, and issues tailored to each reader's interests
 - Subscribers are not sent to Anvay, because Anvay has no way yet to remove them when they unsubscribe
-- Sign-in, My shelf, account and child profiles, admin area
+- Reader sign-in, My shelf, account and child profiles
 - Live prices from retailer APIs
 - Privacy policy and terms are drafts and need legal review
