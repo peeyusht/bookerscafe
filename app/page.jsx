@@ -26,7 +26,7 @@ export default function Home() {
         </div>
         <div className="stackcovers" aria-hidden="true">
           {hero.map((b, i) => (
-            <div key={b.slug} className="cover" style={{ background: i === 1 ? '#E9A23B' : b.color, color: i === 1 ? '#1B1B1B' : undefined, left: `${i * 26}%`, top: [50, 10, 80][i], transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
+            <div key={b.slug} className="cover" style={{ background: i === 1 ? '#E9A23B' : b.color, color: i === 1 ? '#1B1B1B' : undefined, left: `${8 + i * 24}%`, top: [50, 10, 80][i], transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
               <span>{b.title}</span><small>{b.author}</small>
             </div>
           ))}
