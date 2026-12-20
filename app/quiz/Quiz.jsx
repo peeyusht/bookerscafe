@@ -1,0 +1,72 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+
+function Chip({ on, onClick, children }) {
+  return <button type="button" aria-pressed={on} onClick={onClick} className={`chip${on ? ' on' : ''}`}>{children}</button>;
+}
+
+export default function Quiz({ books, moods, languages, genres }) {
+  const [step, setStep] = useState(0);
+  const [loved, setLoved] = useState([]);
+  const [mood, setMood] = useState([]);
+  const [lang, setLang] = useState([]);
+  const toggle = (arr, set, v, max = 99) => set(arr.includes(v) ? arr.filter((x) => x !== v) : arr.length < max ? [...arr, v] : arr);
+
+  const lovedBooks = books.filter((b) => loved.includes(b.slug));
+  const results = books
+    .filter((b) => !loved.includes(b.slug))
+    .filter((b) => !lang.length || lang.includes(b.language))
+    .map((b) => {
+      const twin = lovedBooks.find((l) => l.genre === b.genre) || lovedBooks.find((l) => l.moods.some((m) => b.moods.includes(m)));
+      const moodHit = b.moods.find((m) => mood.includes(m));
+      const score = (twin ? 2 : 0) + (moodHit ? 2 : 0) + lovedBooks.filter((l) => l.moods.some((m) => b.moods.includes(m))).length;
+      const why = [twin && `Like ${twin.title}, it’s ${genres.find((g) => g.slug === b.genre)?.name.toLowerCase()}`, moodHit && `fits your ${moods.find((m) => m.slug === moodHit)?.name.toLowerCase()} mood`].filter(Boolean).join(', and ');
+      return { b, score, why: why ? why.charAt(0).toUpperCase() + why.slice(1) + '.' : b.summary };
+    })
+    .sort((x, y) => y.score - x.score)
+    .slice(0, 6);
+
+  const steps = ['Books you loved', 'Mood', 'Language', 'Your picks'];
+  return (
+    <section className="wrap section stack" style={{ gap: 28, maxWidth: 1000 }}>
+      <p className="eyebrow">Taste quiz · step {step + 1} of 4: {steps[step]}</p>
+      <div aria-hidden="true" style={{ height: 6, background: 'var(--paper)', borderRadius: 3 }}><div style={{ height: 6, width: `${(step + 1) * 25}%`, background: 'var(--green)', borderRadius: 3 }} /></div>
+
+      {step === 0 && (<>
+        <h1 style={{ fontSize: 40 }}>Pick up to three books you loved</h1>
+        <div className="row" style={{ gap: 10 }}>{books.map((b) => <Chip key={b.slug} on={loved.includes(b.slug)} onClick={() => toggle(loved, setLoved, b.slug, 3)}>{b.title}</Chip>)}</div>
+      </>)}
+      {step === 1 && (<>
+        <h1 style={{ fontSize: 40 }}>What are you in the mood for?</h1>
+        <div className="row" style={{ gap: 10 }}>{moods.map((m) => <Chip key={m.slug} on={mood.includes(m.slug)} onClick={() => toggle(mood, setMood, m.slug)}>{m.name}</Chip>)}</div>
+      </>)}
+      {step === 2 && (<>
+        <h1 style={{ fontSize: 40 }}>Which languages do you read?</h1>
+        <p className="muted" style={{ margin: 0 }}>Leave empty for any language.</p>
+        <div className="row" style={{ gap: 10 }}>{languages.map((l) => <Chip key={l.slug} on={lang.includes(l.slug)} onClick={() => toggle(lang, setLang, l.slug)}>{l.name}</Chip>)}</div>
+      </>)}
+      {step === 3 && (<>
+        <h1 style={{ fontSize: 40 }}>Your picks</h1>
+        {results.length === 0 ? <p className="muted">No matches in that language yet. Try another language.</p> : (
+          <div className="grid">{results.map(({ b, why }) => (
+            <article key={b.slug} className="card">
+              <Link href={`/book/${b.slug}`} className="cover" style={{ background: b.color, height: 180 }}><span>{b.title}</span><small>{b.author}</small></Link>
+              <p className="reason">{why}</p>
+              <div className="row" style={{ gap: 8 }}>
+                <a href={`/go/${b.slug}/amazon`} rel="sponsored nofollow" className="btn btn-dark btn-sm" style={{ flex: '1 1 110px' }}>Buy on Amazon</a>
+                <a href={`/go/${b.slug}/flipkart`} rel="sponsored nofollow" className="btn btn-line btn-sm" style={{ flex: '1 1 110px' }}>Flipkart</a>
+              </div>
+            </article>))}
+          </div>)}
+        <p style={{ margin: 0 }}>Want picks like these every Friday? <Link href="/newsletter">Get the newsletter</Link>.</p>
+      </>)}
+
+      <div className="row">
+        {step > 0 && <button type="button" className="btn btn-line" onClick={() => setStep(step - 1)}>Back</button>}
+        {step < 3 && <button type="button" className="btn btn-green" onClick={() => setStep(step + 1)}>{step === 2 ? 'See my picks' : 'Next'}</button>}
+        {step === 3 && <button type="button" className="btn btn-line" onClick={() => { setStep(0); setLoved([]); setMood([]); setLang([]); }}>Retake the quiz</button>}
+      </div>
+    </section>
+  );
+}

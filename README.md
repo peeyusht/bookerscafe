@@ -1,0 +1,40 @@
+# Bookerscafe
+
+Curated book discovery for India: lists by taste, class and language, a taste quiz, and buy links to Amazon and Flipkart.
+
+Built with Next.js (App Router). Book, list and category pages are pre-rendered so search engines see their content.
+
+## Run locally
+
+```
+npm install
+npm run dev
+```
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` (or set them in Vercel):
+
+| Variable | Purpose |
+| --- | --- |
+| `ANVAY_API_URL` | Anvay inbound lead endpoint (server-side only) |
+| `ANVAY_API_KEY` | Bearer key for that endpoint |
+| `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
+| `FLIPKART_AFFID` | Flipkart affiliate id |
+| `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site |
+
+## What works now
+
+- All public pages from the site plan, with a 12-book sample catalogue in `lib/data.js`
+- Taste quiz (client side), filters on `/discover`, affiliate redirect `/go/{book}/{amazon|flipkart}`
+- `/api/enquiry`: business enquiries (publisher, school, brand) are sent to Anvay as leads when `ANVAY_*` is set
+- `/api/subscribe`: validates newsletter signups
+
+## Not built yet
+
+- Database (Supabase) and storage of subscribers and enquiries
+- Confirmation email, and creating the Anvay lead after a subscriber confirms (`lib/anvay.js` has the helper)
+- Sign-in, My shelf, account and child profiles, admin area
+- Live prices from retailer APIs
+- Bot protection (Turnstile) on forms
+- Privacy policy and terms are drafts and need legal review
