@@ -1,5 +1,6 @@
 import { sendToAnvay, isEmail } from '@/lib/anvay';
 import { inboxReady, sendEmail } from '@/lib/email';
+import { BOT_ERROR, isBot } from '@/lib/bots';
 
 const LABELS = { publisher: 'Publisher or author', school: 'School', brand: 'Brand or sponsor', contact: 'General question' };
 const BUSINESS = ['publisher', 'school', 'brand'];
@@ -26,6 +27,8 @@ export async function POST(req) {
 
   const business = BUSINESS.includes(type);
   if (!business && !inboxReady()) return notDelivered('We can’t take general questions through this form yet.');
+
+  if (await isBot()) return Response.json({ error: BOT_ERROR }, { status: 403 });
 
   const position = String(b.position || '').trim();
   const enquiry = {
