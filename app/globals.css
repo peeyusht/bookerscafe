@@ -36,6 +36,7 @@ img { max-width: 100%; }
 .input { font: inherit; font-size: 16px; padding: 15px 20px; border: 1.5px solid #CFC9BB; border-radius: 999px; flex: 1 1 260px; min-width: 0; background: #fff; }
 textarea.input, select.input { border-radius: 14px; }
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 500; }
+label.field .input { flex: none; width: 100%; } /* .input grows along a row; here that would be its height */
 .card { border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #fff; }
 .cover { border-radius: 6px 12px 12px 6px; padding: 20px; color: var(--paper); font-family: var(--serif); font-size: 22px; line-height: 1.2; display: flex; flex-direction: column; justify-content: space-between; text-decoration: none; }
 .cover small { font-family: var(--sans); font-size: 13px; }
