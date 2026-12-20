@@ -3,6 +3,11 @@ import { notFound } from 'next/navigation';
 import { classes, lists } from '@/lib/data';
 import { ListCard, PageHead } from '@/components/ui';
 export function generateStaticParams() { return classes.map((c) => ({ cls: `class-${c}` })); }
+export async function generateMetadata({ params }) {
+  const { cls } = await params;
+  const n = Number(String(cls).replace('class-', ''));
+  return classes.includes(n) ? { title: `Class ${n} reading`, description: `Reading lists for Class ${n} students and their parents.` } : {};
+}
 export default async function ClassPage({ params }) {
   const { cls } = await params;
   const n = Number(String(cls).replace('class-', ''));
@@ -13,7 +18,7 @@ export default async function ClassPage({ params }) {
     <section className="wrap stack" style={{ gap: 28, paddingBottom: 72 }}>
       <div className="classgrid" style={{ maxWidth: 640 }}>{classes.map((c) => <Link key={c} href={`/students/class-${c}`} className={c === n ? 'on' : ''}>Class {c}</Link>)}</div>
       {mine.length ? <div className="grid">{mine.map((l, i) => <ListCard key={l.slug} list={l} i={i} />)}</div>
-        : <p className="notice">Lists for Class {n} are being curated. <Link href="/newsletter">Get the newsletter</Link> to hear when they’re ready.</p>}
+        : <p className="notice">Lists for Class {n} are being curated. Until then, <Link href="/lists">browse all lists</Link>.</p>}
     </section>
   </>);
 }

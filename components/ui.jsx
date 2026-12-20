@@ -60,6 +60,11 @@ export function listBooks(list) {
   return list.items.map(([slug, note]) => ({ book: getBook(slug), note })).filter((x) => x.book);
 }
 
+// Shown in place of NewsletterForm until /api/subscribe can store signups.
+export function NewsletterSoon() {
+  return <p className="notice" style={{ margin: 0 }}>Coming soon. Newsletter sign-ups aren’t open yet.</p>;
+}
+
 export function PageHead({ eyebrow, title, lead }) {
   return (
     <section className="wrap" style={{ padding: '56px 24px 24px' }}>
