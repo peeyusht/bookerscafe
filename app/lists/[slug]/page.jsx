@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import { lists, getList } from '@/lib/data';
 import { BuyButtons, Cover, PageHead, listBooks } from '@/components/ui';
 export function generateStaticParams() { return lists.map((l) => ({ slug: l.slug })); }
-export async function generateMetadata({ params }) { const l = getList((await params).slug); return l ? { title: l.title, description: l.intro } : {}; }
+export async function generateMetadata({ params }) { const { slug } = await params; const l = getList(slug); return l ? { title: l.title, description: l.intro } : {}; }
 export default async function ListPage({ params }) {
-  const list = getList((await params).slug);
+  const { slug } = await params;
+  const list = getList(slug);
   if (!list) notFound();
   return (<>
     <PageHead eyebrow={list.tag} title={list.title} lead={list.intro} />

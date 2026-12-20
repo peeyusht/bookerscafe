@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { books, lists, moods, languages, classes, getBook } from '@/lib/data';
+import { lists, moods, languages, classes, getBook } from '@/lib/data';
 import { BookCard, ListCard } from '@/components/ui';
 import { NewsletterForm } from '@/components/forms';
 

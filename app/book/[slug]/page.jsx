@@ -11,7 +11,8 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function BookPage({ params }) {
-  const book = getBook((await params).slug);
+  const { slug } = await params;
+  const book = getBook(slug);
   if (!book) notFound();
   const inLists = lists.filter((l) => l.items.some(([s]) => s === book.slug));
   return (

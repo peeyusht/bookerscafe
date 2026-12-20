@@ -4,7 +4,8 @@ import { classes, lists } from '@/lib/data';
 import { ListCard, PageHead } from '@/components/ui';
 export function generateStaticParams() { return classes.map((c) => ({ cls: `class-${c}` })); }
 export default async function ClassPage({ params }) {
-  const n = Number(String((await params).cls).replace('class-', ''));
+  const { cls } = await params;
+  const n = Number(String(cls).replace('class-', ''));
   if (!classes.includes(n)) notFound();
   const mine = lists.filter((l) => l.classLevel === n);
   return (<>
