@@ -1,6 +1,7 @@
 import { isEmail } from '@/lib/anvay';
 import { interests as INTERESTS } from '@/lib/data';
 import { sendEmail, siteUrl } from '@/lib/email';
+import { BOT_ERROR, isBot } from '@/lib/bots';
 import { addPending, clearConfirmSent, newsletterReady } from '@/lib/subscribers';
 
 const fail = (error, status) => Response.json({ error }, { status });
@@ -17,6 +18,8 @@ export async function POST(req) {
   if (!isEmail(email)) return fail('Please enter a valid email address.', 400);
   if (body.consent !== true) return fail('Please tick the consent box.', 400);
   if (!newsletterReady()) return fail('Newsletter sign-ups aren’t open yet. Please check back soon.', 503);
+
+  if (await isBot()) return fail(BOT_ERROR, 403);
 
   const interests = INTERESTS.filter((i) => Array.isArray(body.interests) && body.interests.includes(i)).slice(0, 3);
   const page = typeof body.page === 'string' && body.page.startsWith('/') ? body.page.slice(0, 200) : null;
