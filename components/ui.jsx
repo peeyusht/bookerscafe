@@ -60,7 +60,7 @@ export function listBooks(list) {
   return list.items.map(([slug, note]) => ({ book: getBook(slug), note })).filter((x) => x.book);
 }
 
-// Shown in place of NewsletterForm until /api/subscribe can store signups.
+// Shown in place of NewsletterForm until the database and email sender are connected.
 export function NewsletterSoon() {
   return <p className="notice" style={{ margin: 0 }}>Coming soon. Newsletter sign-ups aren’t open yet.</p>;
 }

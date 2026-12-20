@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { lists, moods, languages, classes, getBook } from '@/lib/data';
 import { BookCard, ListCard, NewsletterSoon } from '@/components/ui';
+import { NewsletterForm } from '@/components/forms';
+import { newsletterReady } from '@/lib/subscribers';
 
 export default function Home() {
   const hero = ['the-god-of-small-things', 'godaan', 'train-to-pakistan'].map(getBook);
@@ -84,7 +86,7 @@ export default function Home() {
       <section className="wrap section stack" style={{ alignItems: 'center', textAlign: 'center' }}>
         <h2 style={{ fontSize: 40 }}>Five books, every Friday</h2>
         <p className="lead">One theme, five picks and one Indian author to discover. Free, and easy to unsubscribe.</p>
-        <NewsletterSoon />
+        {newsletterReady() ? <NewsletterForm compact /> : <NewsletterSoon />}
       </section>
     </>
   );

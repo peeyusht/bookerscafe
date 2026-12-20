@@ -49,7 +49,7 @@ export function NewsletterForm({ compact = false, interests = [] }) {
       )}
       <label style={{ display: 'flex', gap: 10, fontSize: 14, alignItems: 'flex-start', textAlign: 'left' }}>
         <input type="checkbox" name="consent" required style={{ marginTop: 4 }} />
-        <span>I am 18 or over and agree that Bookerscafe may email me and keep my details in its CRM (run by Pavak Technologies). See the <a href="/privacy">privacy policy</a>.</span>
+        <span>I am 18 or over and agree that Bookerscafe may email me its newsletter and keep my details for that. See the <a href="/privacy">privacy policy</a>.</span>
       </label>
       <div><button className="btn btn-green" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Subscribing…' : 'Subscribe'}</button></div>
       {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
@@ -94,5 +94,25 @@ export function EnquiryForm({ type = 'publisher', types = null }) {
       <div><button className="btn btn-green" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Sending…' : 'Send enquiry'}</button></div>
       {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
     </form>
+  );
+}
+
+// One button that acts on the token from an email link (confirm or unsubscribe).
+export function TokenAction({ url, token, label, done, next }) {
+  const [state, setState] = useState({ status: 'idle', msg: '' });
+  if (!token) return <p className="notice">Please open this page from the link in your Bookerscafe email.</p>;
+  async function onClick() {
+    setState({ status: 'sending', msg: '' });
+    try {
+      await post(url, { token });
+      setState({ status: 'done', msg: done });
+    } catch (err) { setState({ status: 'error', msg: err.message }); }
+  }
+  if (state.status === 'done') return <div className="stack"><p role="status" className="notice">{state.msg}</p><a href={next[0]}>{next[1]}</a></div>;
+  return (
+    <div className="stack" style={{ alignItems: 'flex-start' }}>
+      <button type="button" className="btn btn-green" onClick={onClick} disabled={state.status === 'sending'}>{state.status === 'sending' ? 'One moment…' : label}</button>
+      {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
+    </div>
   );
 }
