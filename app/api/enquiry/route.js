@@ -4,7 +4,13 @@ const LABELS = { publisher: 'Publisher or author', school: 'School', brand: 'Bra
 const BUSINESS = ['publisher', 'school', 'brand'];
 
 // Business enquiries (publisher, school, brand) become Anvay leads straight away.
-// General questions are not sales leads and are not sent.
+// General questions are not sales leads, and there is nowhere to store them yet,
+// so they are refused. Never report success unless Anvay accepted the enquiry.
+function notDelivered(text) {
+  const email = process.env.CONTACT_EMAIL;
+  return Response.json({ error: email ? `${text} You can also email us at ${email}.` : text }, { status: 503 });
+}
+
 export async function POST(req) {
   const b = await req.json().catch(() => null);
   if (!b) return Response.json({ error: 'Invalid request.' }, { status: 400 });
@@ -16,17 +22,17 @@ export async function POST(req) {
   if (!isEmail(b.email)) return Response.json({ error: 'Please enter a valid email address.' }, { status: 400 });
   if (b.consent !== true) return Response.json({ error: 'Please tick the consent box.' }, { status: 400 });
 
-  let anvay = { sent: false, reason: 'not_business' };
-  if (BUSINESS.includes(type)) {
-    const position = String(b.position || '').trim();
-    anvay = await sendToAnvay({
-      name,
-      email: b.email.trim(),
-      company: b.company,
-      phone: b.phone,
-      subject: `Bookerscafe: ${LABELS[type]} enquiry`,
-      message: position ? `${message}\n\nJob title: ${position}` : message,
-    });
-  }
-  return Response.json({ ok: true, anvay: anvay.sent });
+  if (!BUSINESS.includes(type)) return notDelivered('We can’t take general questions through this form yet.');
+
+  const position = String(b.position || '').trim();
+  const anvay = await sendToAnvay({
+    name,
+    email: b.email.trim(),
+    company: b.company,
+    phone: b.phone,
+    subject: `Bookerscafe: ${LABELS[type]} enquiry`,
+    message: position ? `${message}\n\nJob title: ${position}` : message,
+  });
+  if (!anvay.sent) return notDelivered('Sorry, we couldn’t confirm that your enquiry reached us. Please try again later.');
+  return Response.json({ ok: true });
 }

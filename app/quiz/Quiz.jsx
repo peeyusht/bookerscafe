@@ -18,12 +18,16 @@ export default function Quiz({ books, moods, languages, genres }) {
     .filter((b) => !loved.includes(b.slug))
     .filter((b) => !lang.length || lang.includes(b.language))
     .map((b) => {
-      const twin = lovedBooks.find((l) => l.genre === b.genre) || lovedBooks.find((l) => l.moods.some((m) => b.moods.includes(m)));
+      const genreTwin = lovedBooks.find((l) => l.genre === b.genre);
+      const moodTwin = !genreTwin && lovedBooks.find((l) => l.moods.some((m) => b.moods.includes(m)));
+      const sharedMood = moodTwin && b.moods.find((m) => moodTwin.moods.includes(m));
       const moodHit = b.moods.find((m) => mood.includes(m));
-      const score = (twin ? 2 : 0) + (moodHit ? 2 : 0) + lovedBooks.filter((l) => l.moods.some((m) => b.moods.includes(m))).length;
-      const why = [twin && `Like ${twin.title}, it’s ${genres.find((g) => g.slug === b.genre)?.name.toLowerCase()}`, moodHit && `fits your ${moods.find((m) => m.slug === moodHit)?.name.toLowerCase()} mood`].filter(Boolean).join(', and ');
+      const score = (genreTwin || moodTwin ? 2 : 0) + (moodHit ? 2 : 0) + lovedBooks.filter((l) => l.moods.some((m) => b.moods.includes(m))).length;
+      const why = [genreTwin && `Same genre as ${genreTwin.title} (${genres.find((g) => g.slug === b.genre)?.name.toLowerCase()})`, moodTwin && `${moods.find((m) => m.slug === sharedMood)?.name}, like ${moodTwin.title}`, moodHit && `fits your ${moods.find((m) => m.slug === moodHit)?.name.toLowerCase()} mood`].filter(Boolean).join(', and ');
       return { b, score, why: why ? why.charAt(0).toUpperCase() + why.slice(1) + '.' : b.summary };
     })
+    // With no loved books or moods picked there is nothing to match on, so show everything.
+    .filter((r) => r.score > 0 || (!loved.length && !mood.length))
     .sort((x, y) => y.score - x.score)
     .slice(0, 6);
 
@@ -48,7 +52,7 @@ export default function Quiz({ books, moods, languages, genres }) {
       </>)}
       {step === 3 && (<>
         <h1 style={{ fontSize: 40 }}>Your picks</h1>
-        {results.length === 0 ? <p className="muted">No matches in that language yet. Try another language.</p> : (
+        {results.length === 0 ? <p className="muted">No matches yet. Go back and try another mood or language.</p> : (
           <div className="grid">{results.map(({ b, why }) => (
             <article key={b.slug} className="card">
               <Link href={`/book/${b.slug}`} className="cover" style={{ background: b.color, height: 180 }}><span>{b.title}</span><small>{b.author}</small></Link>
@@ -59,7 +63,7 @@ export default function Quiz({ books, moods, languages, genres }) {
               </div>
             </article>))}
           </div>)}
-        <p style={{ margin: 0 }}>Want picks like these every Friday? <Link href="/newsletter">Get the newsletter</Link>.</p>
+        <p style={{ margin: 0 }}>Want more ideas? <Link href="/lists">Browse our lists</Link>.</p>
       </>)}
 
       <div className="row">
