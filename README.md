@@ -17,8 +17,8 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 
 | Variable | Purpose |
 | --- | --- |
-| `ANVAY_API_URL` | Anvay inbound lead endpoint (server-side only) |
-| `ANVAY_API_KEY` | Bearer key for that endpoint |
+| `WEBSITE_INTAKE_SECRET` | Secret for Anvay's website intake; must match `WEBSITE_INTAKE_SITES_BOOKERSCAFE` in Anvay |
+| `ANVAY_INTAKE_URL` | Optional; defaults to `https://anvay.pavaktech.com/api/public/contact-form` |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
 | `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site |
@@ -27,13 +27,14 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 
 - All public pages from the site plan, with a 12-book sample catalogue in `lib/data.js`
 - Taste quiz (client side), filters on `/discover`, affiliate redirect `/go/{book}/{amazon|flipkart}`
-- `/api/enquiry`: business enquiries (publisher, school, brand) are sent to Anvay as leads when `ANVAY_*` is set
+- `/api/enquiry`: business enquiries (publisher, school, brand) are sent to Anvay's website intake as leads when `WEBSITE_INTAKE_SECRET` is set (every submission is a new lead; Anvay does not de-duplicate)
 - `/api/subscribe`: validates newsletter signups
 
 ## Not built yet
 
 - Database (Supabase) and storage of subscribers and enquiries
-- Confirmation email, and creating the Anvay lead after a subscriber confirms (`lib/anvay.js` has the helper)
+- Confirmation email, and creating the Anvay lead after a subscriber confirms (`sendToAnvay` in `lib/anvay.js`)
+- Removing a lead from Anvay on unsubscribe or deletion (Anvay has no endpoint for this yet)
 - Sign-in, My shelf, account and child profiles, admin area
 - Live prices from retailer APIs
 - Bot protection (Turnstile) on forms
