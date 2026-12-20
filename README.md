@@ -22,6 +22,7 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 | `CONTACT_EMAIL` | Public email shown on the contact page. With email set up, it also receives general questions and enquiries Anvay rejects |
 | `MONGODB_URI` | MongoDB Atlas cluster `bookerscafe` for subscribers, in the Atlas project `Bookerscafe`, with separate logins for production and development. Production uses the database `bookerscafe`; previews and local use `bookerscafe_dev` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sends email through Resend; the sender's domain must be verified there |
+| `NEWSLETTER_EDITOR`, `NEWSLETTER_SECRET` | Who gets the newsletter preview, and a long random secret that signs the approval link |
 | `SITE_URL` | Optional; base address for links in emails |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
@@ -35,9 +36,17 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 - Newsletter signup with email confirmation and unsubscribe. Until the database and email are set up, pages show a "coming soon" note; redeploy after setting them, as pages read the settings at build time
 - Vercel BotID on the enquiry and newsletter forms (`instrumentation-client.js`, `lib/bots.js`). It runs only on Vercel, so requests from scripts or `curl` are refused there
 
+## Friday newsletter
+
+1. Add the issue to `lib/issues.js`, dated the Friday it goes out, and deploy.
+2. On Thursday and Friday, between 9:00 and 9:15 India time, the `newsletter-preview` schedule emails the next issue to `NEWSLETTER_EDITOR`. To get one now: `vercel schedules invoke newsletter-preview`.
+3. On or after the issue date, open the link in the preview and press Send. Nothing goes to readers until then.
+
+Each reader is marked before their email is sent, so pressing Send again only reaches those who have not had the issue. If Resend's daily limit is reached, open the page again the next day. Anyone with the preview email can approve the issue, so do not forward it.
+
 ## Not built yet
 
-- Sending the Friday newsletter. Every issue must link to `/newsletter/preferences?t=<token>` so readers can unsubscribe
+- A public archive of past newsletter issues, and issues tailored to each reader's interests
 - Subscribers are not sent to Anvay, because Anvay has no way yet to remove them when they unsubscribe
 - Sign-in, My shelf, account and child profiles, admin area
 - Live prices from retailer APIs

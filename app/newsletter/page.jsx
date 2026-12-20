@@ -11,7 +11,6 @@ export default function Newsletter() {
       <div className="card" style={{ flex: '1 1 300px' }}>
         <h2 style={{ fontSize: 22 }}>What you’ll get</h2>
         <ul style={{ margin: 0, paddingLeft: 20 }}><li>A theme each week, like “books that feel like monsoon”</li><li>Five picks with a line on why</li><li>One Indian author worth knowing</li><li>No spam, and one click to leave</li></ul>
-        <p className="muted" style={{ margin: 0, fontSize: 14 }}>Past issues will appear here once the first one is sent.</p>
       </div>
     </section>
   </>);

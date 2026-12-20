@@ -1,4 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "functions": {
+    "app/api/newsletter/preview/route.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "newsletter-preview": {
+      "schedule": "0 9 * * 4,5",
+      "timezone": "Asia/Kolkata",
+      "function": "api/newsletter/preview"
+    }
+  }
 }
