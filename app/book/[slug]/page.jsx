@@ -15,8 +15,19 @@ export default async function BookPage({ params }) {
   const book = getBook(slug);
   if (!book) notFound();
   const inLists = lists.filter((l) => l.items.some(([s]) => s === book.slug));
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Book',
+    name: book.title,
+    author: { '@type': 'Person', name: book.author },
+    isbn: book.isbn,
+    inLanguage: languages.find((l) => l.slug === book.language)?.code,
+    description: book.summary,
+    url: `https://bookerscafe.com/book/${book.slug}`,
+  };
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <section className="wrap section booklayout">
         <div style={{ flex: '0 1 280px', minWidth: 220 }}><Cover book={book} height={400} /></div>
         <div className="stack" style={{ flex: '1 1 420px' }}>

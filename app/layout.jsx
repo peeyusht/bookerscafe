@@ -4,7 +4,10 @@ import './globals.css';
 export const metadata = {
   metadataBase: new URL('https://bookerscafe.com'),
   title: { default: 'Bookerscafe — curated reading for India', template: '%s · Bookerscafe' },
-  description: 'Find your next book by taste, by class and in your language. Hand-picked lists, a taste quiz and the best price on Amazon and Flipkart.',
+  description: 'Find your next book by taste, by class and in your language. Hand-picked lists, a taste quiz and buy links to Amazon and Flipkart.',
+  alternates: { canonical: './' }, // each page's own address, without query strings
+  openGraph: { siteName: 'Bookerscafe', type: 'website', locale: 'en_IN' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }) {

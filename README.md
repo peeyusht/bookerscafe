@@ -25,7 +25,7 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 | `SITE_URL` | Optional; base address for links in emails |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
-| `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site |
+| `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site, then redeploy (it is read at build time) |
 
 ## What works now
 
