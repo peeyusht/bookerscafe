@@ -38,7 +38,7 @@ export default async function ImportBooks() {
         <label className="field">One book per line: title, a dash, then the author. Add a language after another dash to look for that edition
           <textarea className="input" name="titles" rows={8} required placeholder={'Raag Darbari — Shrilal Shukla\nShyamchi Aai — Sane Guruji — Marathi\nThe Shadow Lines — Amitav Ghosh'} />
         </label>
-        <p className="muted" style={{ margin: 0 }}>Up to 40 at a time. An Indian edition (ISBN starting 978-81 or 978-93) is chosen when there is one, as those are sold on Amazon.in and Flipkart.</p>
+        <p className="muted" style={{ margin: 0 }}>Up to 30 at a time. An Indian edition (ISBN starting 978-81 or 978-93) is chosen when there is one, as those are sold on Amazon.in and Flipkart.</p>
       </ActionForm>
     </section>
 
