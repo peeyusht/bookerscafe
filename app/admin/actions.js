@@ -185,7 +185,7 @@ async function reportDrafts(r, lead) {
   return { ok: lines.filter(Boolean).join('\n') };
 }
 
-const TITLES_MAX = 40;
+const TITLES_MAX = 30;
 
 // Looks up pasted "Title — Author" lines and keeps each book found as a draft, choosing an Indian edition where there is one.
 export async function importTitles(f) {

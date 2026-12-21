@@ -26,7 +26,7 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 | `SITE_URL` | Optional; base address for links in emails |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
-| `ANTHROPIC_API_KEY`, `AI_MODEL` | Claude drafts book details and suggests books (default model `claude-haiku-5-5`) |
+| `ANTHROPIC_API_KEY`, `AI_MODEL` | Claude drafts book details and suggests books (default model `claude-opus-5-5`) |
 | `GOOGLE_BOOKS_API_KEY` | Optional; a second source for book lookups, better for Indian-language editions |
 | `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site, then redeploy (it is read at build time) |
 
@@ -34,7 +34,7 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 
 - All public pages from the site plan
 - `/admin`: books, lists, newsletter issues and categories. See below
-- Taste quiz (client side), filters on `/discover`, affiliate redirect `/go/{book}/{amazon|flipkart}`
+- Taste quiz (client side), filters on `/discover`, affiliate redirect `/go/{book}/{amazon|flipkart}`, which searches the store by title and author (a book's ISBN is often of a foreign edition the Indian stores don't stock)
 - `/api/enquiry`: business enquiries (publisher, school, brand) are sent to Anvay's website intake as leads when `WEBSITE_INTAKE_SECRET` is set (every submission is a new lead; Anvay does not de-duplicate). If Anvay does not accept it, it is emailed to `CONTACT_EMAIL`; if that fails too, the visitor sees an error. General questions are emailed to `CONTACT_EMAIL`
 - Newsletter signup with email confirmation and unsubscribe. Until the database and email are set up, pages show a "coming soon" note; redeploy after setting them, as pages read the settings at build time
 - Vercel BotID on the enquiry and newsletter forms (`instrumentation-client.js`, `lib/bots.js`). It runs only on Vercel, so requests from scripts or `curl` are refused there
@@ -55,7 +55,7 @@ Books already on the site or in drafts, in any edition, are skipped. Everything 
 
 Every Monday at 8:00 India time, the `books-topup` schedule asks Claude for about a dozen books on the theme of the week (`THEMES` in `lib/import.js`), keeps the ones found as drafts and emails `NEWSLETTER_EDITOR` to review them. It skips the week when 60 or more drafts are already waiting. To run it now: `vercel schedules invoke books-topup`.
 
-Look up also finds the cover picture, and `lib/suggest.js` asks Claude (Anthropic API, `ANTHROPIC_API_KEY`, default model `claude-haiku-5-5`, which `AI_MODEL` can change) to draft the genre, moods, language (when no database has it) and a summary in its own words, from the publisher's description, which is read but never stored. Its answers must be from the site's own lists, and the editor checks everything before saving. Without a key, or if Claude fails or declines, those fields are just left empty.
+Look up also finds the cover picture, and `lib/suggest.js` asks Claude (Anthropic API, `ANTHROPIC_API_KEY`, default model `claude-opus-5-5`, which `AI_MODEL` can change) to draft the genre, moods, language (when no database has it) and a summary in its own words, from the publisher's description, which is read but never stored. Its answers must be from the site's own lists, and the editor checks everything before saving. Without a key, or if Claude fails or declines, those fields are just left empty.
 
 Covers are Open Library or Google Books pictures, or photos uploaded on the book form. Uploads are shrunk in the browser and stored in the public Vercel Blob store `bookerscafe-covers` (`BLOB_READ_WRITE_TOKEN`), under `covers/` on production and `dev/covers/` elsewhere. Replacing or deleting a book's uploaded photo deletes it from the store.
 
