@@ -24,13 +24,13 @@ export default async function Home() {
           <form action="/discover" className="row" role="search">
             <label htmlFor="q" className="sr">Search books</label>
             <input id="q" name="q" type="search" className="input" placeholder="Search a title, author or mood" />
-            <button className="btn btn-green">Search</button>
+            <button className="btn btn-primary">Search</button>
           </form>
-          <Link href="/quiz" className="btn btn-gold" style={{ alignSelf: 'flex-start' }}>Take the taste quiz →</Link>
+          <Link href="/quiz" className="btn btn-accent" style={{ alignSelf: 'flex-start' }}>Take the taste quiz →</Link>
         </div>
         <div className="stackcovers" aria-hidden="true">
           {hero.map((b, i) => (
-            <div key={b.slug} className="cover" style={{ background: i === 1 ? '#E9A23B' : b.color, color: i === 1 ? '#1B1B1B' : undefined, left: `${8 + i * 24}%`, top: [50, 10, 80][i], transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
+            <div key={b.slug} className="cover" style={{ background: ['var(--green-500)', 'var(--orange-500)', 'var(--blue-500)'][i], color: i === 2 ? '#fff' : '#1B1B1B', left: `${8 + i * 24}%`, top: [50, 10, 80][i], transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
               <span>{b.title}</span><small>{b.author}</small>
             </div>
           ))}
@@ -55,8 +55,8 @@ export default async function Home() {
         <div className="wrap section" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
           <div className="stack" style={{ flex: '1 1 380px' }}>
             <h2 style={{ fontSize: 40 }}>Tell us three books you loved. We’ll find more.</h2>
-            <p style={{ fontSize: 18, color: '#D8E2DB', margin: 0 }}>A few quick questions about mood and language. Every pick comes with a one-line reason.</p>
-            <Link href="/quiz" className="btn btn-gold" style={{ alignSelf: 'flex-start' }}>Start the quiz</Link>
+            <p style={{ fontSize: 18, margin: 0 }}>A few quick questions about mood and language. Every pick comes with a one-line reason.</p>
+            <Link href="/quiz" className="btn btn-accent" style={{ alignSelf: 'flex-start' }}>Start the quiz</Link>
           </div>
           <ol className="steps" style={{ flex: '1 1 380px' }}>
             <li><b>1</b>Pick three books you loved</li>

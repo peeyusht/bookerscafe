@@ -51,7 +51,7 @@ export function NewsletterForm({ compact = false, interests = [] }) {
         <input type="checkbox" name="consent" required style={{ marginTop: 4 }} />
         <span>I am 18 or over and agree that Bookerscafe may email me its newsletter and keep my details for that. See the <a href="/privacy">privacy policy</a>.</span>
       </label>
-      <div><button className="btn btn-green" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Subscribing…' : 'Subscribe'}</button></div>
+      <div><button className="btn btn-primary" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Subscribing…' : 'Subscribe'}</button></div>
       {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
     </form>
   );
@@ -91,7 +91,7 @@ export function EnquiryForm({ type = 'publisher', types = null }) {
         <input type="checkbox" name="consent" required style={{ marginTop: 4 }} />
         <span>I agree that Bookerscafe may store these details in its CRM (run by Pavak Technologies) to reply to me. See the <a href="/privacy">privacy policy</a>.</span>
       </label>
-      <div><button className="btn btn-green" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Sending…' : 'Send enquiry'}</button></div>
+      <div><button className="btn btn-primary" disabled={state.status === 'sending'}>{state.status === 'sending' ? 'Sending…' : 'Send enquiry'}</button></div>
       {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
     </form>
   );
@@ -111,7 +111,7 @@ export function TokenAction({ url, token, label, done, next }) {
   if (state.status === 'done') return <div className="stack"><p role="status" className="notice">{state.msg}</p><a href={next[0]}>{next[1]}</a></div>;
   return (
     <div className="stack" style={{ alignItems: 'flex-start' }}>
-      <button type="button" className="btn btn-green" onClick={onClick} disabled={state.status === 'sending'}>{state.status === 'sending' ? 'One moment…' : label}</button>
+      <button type="button" className="btn btn-primary" onClick={onClick} disabled={state.status === 'sending'}>{state.status === 'sending' ? 'One moment…' : label}</button>
       {state.status === 'error' && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{state.msg}</p>}
     </div>
   );

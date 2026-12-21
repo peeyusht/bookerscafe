@@ -19,7 +19,7 @@ export function ActionForm({ action, label, busy = 'Saving…', small = false, c
   return (
     <form onSubmit={onSubmit} className="stack" style={{ gap: small ? 8 : 18, maxWidth: 760 }}>
       {children}
-      <div><button className={`btn ${small ? 'btn-line btn-sm' : 'btn-green'}`} disabled={pending}>{pending ? busy : label}</button></div>
+      <div><button className={`btn ${small ? 'btn-line btn-sm' : 'btn-primary'}`} disabled={pending}>{pending ? busy : label}</button></div>
       {msg.error && <p role="alert" style={{ color: '#9B1C1C', margin: 0, whiteSpace: 'pre-line' }}>{msg.error}</p>}
       {msg.ok && <p role="status" className="notice" style={{ margin: 0, whiteSpace: 'pre-line' }}>{msg.ok}</p>}
     </form>

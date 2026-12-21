@@ -30,7 +30,7 @@ export default async function Discover({ searchParams }) {
         <form action="/discover" className="row" role="search">
           <label htmlFor="dq" className="sr">Search books</label>
           <input id="dq" name="q" type="search" className="input" defaultValue={sp.q || ''} placeholder="Search a title, author or mood" />
-          <button className="btn btn-green">Search</button>
+          <button className="btn btn-primary">Search</button>
         </form>
         {groups.map(([key, label, opts]) => (
           <div key={key} className="stack" style={{ gap: 10 }}>

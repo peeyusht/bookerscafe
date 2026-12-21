@@ -7,7 +7,7 @@ export function AdminHead({ title, add, more, view }) {
       <h1 style={{ fontSize: 38 }}>{title}</h1>
       {(add || more) && <div className="row" style={{ gap: 8 }}>
         {more && <Link href={more[0]} className="btn btn-line btn-sm">{more[1]}</Link>}
-        {add && <Link href={add[0]} className="btn btn-green btn-sm">{add[1]}</Link>}
+        {add && <Link href={add[0]} className="btn btn-primary btn-sm">{add[1]}</Link>}
       </div>}
       {view && <Link href={view}>View on site</Link>}
     </div>
