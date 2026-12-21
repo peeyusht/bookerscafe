@@ -60,7 +60,7 @@ export function BookRows({ books, initial = [], fixed = 0 }) {
 }
 
 // The ISBN field with a Look up button. It fills only empty fields, so nothing typed is overwritten.
-export function IsbnField({ lookup, defaultValue }) {
+export function IsbnField({ lookup, defaultValue, editing = '' }) {
   const [msg, setMsg] = useState({});
   const [pending, start] = useTransition();
   function find(e) {
@@ -69,7 +69,7 @@ export function IsbnField({ lookup, defaultValue }) {
     setMsg({});
     start(async () => {
       let r;
-      try { r = await lookup(field('isbn').value); } catch { r = { error: 'Something went wrong. Please try again.' }; }
+      try { r = await lookup(field('isbn').value, editing); } catch { r = { error: 'Something went wrong. Please try again.' }; }
       if (r.error) return setMsg({ error: r.error });
       field('isbn').value = r.isbn;
       const b = r.book;
