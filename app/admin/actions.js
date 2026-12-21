@@ -8,8 +8,8 @@ import { adminReady, endSession, requireAdmin, sendLoginLink, signInWith } from 
 import { BOT_ERROR, isBot } from '@/lib/bots';
 import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
+import { draftsFromTheme, draftsFromTitles, findAndSuggest, isComplete, isbn13, parseTitles } from '@/lib/import';
 import { lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
-import { suggestDetails } from '@/lib/suggest';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
 
@@ -37,30 +37,8 @@ export async function signOut() {
   redirect('/admin/login');
 }
 
-// Accepts ISBN-13 or ISBN-10, checks the check digit, and returns ISBN-13.
-function isbn13(raw) {
-  const s = raw.replace(/[\s-]/g, '').toUpperCase();
-  const sum13 = (d) => [...d].reduce((t, c, i) => t + c * (i % 2 ? 3 : 1), 0);
-  if (/^97[89]\d{10}$/.test(s)) return sum13(s) % 10 === 0 ? s : null;
-  if (!/^\d{9}[\dX]$/.test(s)) return null;
-  if ([...s].reduce((t, c, i) => t + (c === 'X' ? 10 : +c) * (10 - i), 0) % 11) return null;
-  const d = `978${s.slice(0, 9)}`;
-  return d + ((10 - (sum13(d) % 10)) % 10);
-}
-
 // These addresses are admin pages, so no book can use them.
 const RESERVED = ['new', 'import'];
-
-// Finds the book, then asks the AI to draft the genre, moods and summary. Facts from the book
-// databases win over the AI's guesses; the language falls back to the AI's when no database has it.
-async function findAndSuggest(isbn, cat) {
-  const b = await lookupIsbn(isbn);
-  if (!b) return null;
-  const s = await suggestDetails(b, cat);
-  const language = cat.languages.find((l) => l.code === b.language)?.slug || (b.language ? '' : s?.language ?? '');
-  return { title: b.title, author: b.author, language, languageCode: b.language, publisher: b.publisher, year: b.year, source: b.source, cover: b.cover,
-    genre: s?.genre ?? '', moods: s?.moods ?? [], summary: s?.summary ?? '', ai: Boolean(s) };
-}
 
 // Called by the Look up button with the typed ISBN, and the book's address when editing one.
 // Fills the form; saves nothing.
@@ -187,6 +165,84 @@ export async function findCovers() {
   if (other.length) lines.push(`Not added, because the ISBN belongs to a different book in Open Library, so please check these ISBNs against your copy:\n${other.map(([b, r]) => `• ${b.title} (ISBN ${b.isbn}) is listed as “${r.slice(6)}”`).join('\n')}`);
   if (names('none').length) lines.push(`No cover found: ${names('none').join(', ')}. You can upload a photo on the book’s page.`);
   if (names('failed').length) lines.push(`Could not be fetched just now, please try again later: ${names('failed').join(', ')}.`);
+  return { ok: lines.join('\n') };
+}
+
+// One line per book for the messages below: "Godaan (Premchand)".
+const named = (list) => list.map((w) => `${w.title}${w.author ? ` (${w.author})` : ''}`).join('; ');
+
+// Saves the drafts from draftsFromTitles() and says what happened to every book.
+async function reportDrafts(r, lead) {
+  await addDrafts(r.docs);
+  const lines = [lead, `Added ${r.docs.length} draft${r.docs.length === 1 ? '' : 's'}${r.docs.length ? `: ${named(r.docs)}` : ''}.`];
+  const noAi = r.docs.filter((d) => !d.ai).length;
+  if (noAi) lines.push(`The AI could not suggest a genre, moods and summary for ${noAi} of them, so please fill those in.`);
+  const say = (label, list) => list.length && lines.push(`${label}: ${named(list)}.`);
+  say('Already on the site', r.onSite);
+  say('Already in drafts', r.inDrafts);
+  say('Not found in Open Library, so not added (add these by ISBN, or type them in)', r.notFound);
+  say('Could not be checked just now, so not added; please try them again later', r.failed);
+  return { ok: lines.filter(Boolean).join('\n') };
+}
+
+const TITLES_MAX = 40;
+
+// Looks up pasted "Title — Author" lines and keeps each book found as a draft, choosing an Indian edition where there is one.
+export async function importTitles(f) {
+  await requireAdmin();
+  const cat = await getCatalogue();
+  const wanted = parseTitles(String(f.get('titles') ?? '').slice(0, 20000), cat.languages);
+  if (!wanted.length) return { error: 'Please paste at least one line, such as “Raag Darbari — Shrilal Shukla”.' };
+  if (wanted.length > TITLES_MAX) return { error: `That is ${wanted.length} lines. Please import up to ${TITLES_MAX} at a time.` };
+  const noAuthor = wanted.filter((w) => !w.author);
+  if (noAuthor.length) return { error: `Please add the author after a dash on these lines:\n${noAuthor.map((w) => w.line).slice(0, 10).join('\n')}` };
+  let r;
+  try { r = await draftsFromTitles(wanted, cat, await getDrafts()); } catch { return { error: 'The book databases could not be reached. Please try again in a minute.' }; }
+  return reportDrafts(r, `Looked up ${wanted.length} book${wanted.length === 1 ? '' : 's'}.`);
+}
+
+// Asks Claude for books on a theme and keeps the ones found in the book databases as drafts.
+export async function suggestDrafts(f) {
+  await requireAdmin();
+  const theme = text(f, 'theme', 300);
+  const n = Math.min(20, Math.max(5, Number(f.get('count')) || 12));
+  if (!theme) return { error: 'Please describe the books you want, such as “Marathi classics for Class 8”.' };
+  const cat = await getCatalogue();
+  let r;
+  try { r = await draftsFromTheme(theme, cat, await getDrafts(), n); } catch { return { error: 'The book databases could not be reached. Please try again in a minute.' }; }
+  if (!r) return { error: 'Claude could not suggest books just now. Please check ANTHROPIC_API_KEY, or try again in a minute.' };
+  return reportDrafts(r, `Claude suggested ${r.suggested} book${r.suggested === 1 ? '' : 's'} for “${theme}”; each was checked in the book databases.`);
+}
+
+// Publishes the ticked drafts that have everything a book needs, as they are.
+export async function publishDrafts(f) {
+  await requireAdmin();
+  const cat = await getCatalogue();
+  const ticked = new Set(f.getAll('isbn').map((i) => isbn13(String(i))).filter(Boolean));
+  const chosen = (await getDrafts()).filter((d) => ticked.has(d.isbn));
+  if (!chosen.length) return { error: 'Please tick at least one draft.' };
+  const ready = chosen.filter((d) => isComplete(d, cat) && authorSlug(d.author));
+  const results = await mapLimit(ready, 3, async (d) => {
+    const i = ready.indexOf(d);
+    const slug = slugify(d.title);
+    if (!slug || RESERVED.includes(slug)) return 'slug';
+    const cover = d.cover && COVER.test(d.cover) ? await keepCover(d.cover) : '';
+    const book = { title: d.title, author: d.author, isbn: d.isbn, language: d.language, genre: d.genre, moods: d.moods, summary: d.summary.slice(0, 600), cover };
+    try { await create('books', slug, { slug, ...book, color: COLORS[(cat.books.length + i) % COLORS.length] }); } catch (err) {
+      await dropCover(cover !== d.cover ? cover : '');
+      if (taken(err)) return 'slug';
+      throw err;
+    }
+    await remove('drafts', d.isbn);
+    return 'added';
+  });
+  const pick = (kind) => ready.filter((_, i) => (results[i].value ?? 'failed') === kind);
+  if (pick('added').length) updateTag(CATALOGUE_TAG);
+  const lines = [`Published ${pick('added').length} book${pick('added').length === 1 ? '' : 's'}${pick('added').length ? `: ${named(pick('added'))}` : ''}.`];
+  const incomplete = chosen.filter((d) => !ready.includes(d));
+  if (incomplete.length) lines.push(`Not published, because a genre, mood, language or summary is missing (open each to finish it): ${named(incomplete)}.`);
+  if (pick('slug').length) lines.push(`Not published, because another book already uses the same page address (open each to choose one): ${named(pick('slug'))}.`);
+  if (pick('failed').length) lines.push(`Could not be saved just now, please try again: ${named(pick('failed'))}.`);
   return { ok: lines.join('\n') };
 }
 

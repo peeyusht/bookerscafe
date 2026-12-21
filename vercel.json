@@ -1,9 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"],
+  "regions": [
+    "bom1"
+  ],
   "functions": {
     "app/api/newsletter/preview/route.js": {
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "app/api/books/topup/route.js": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "schedules": {
@@ -11,6 +24,11 @@
       "schedule": "0 9 * * 4,5",
       "timezone": "Asia/Kolkata",
       "function": "api/newsletter/preview"
+    },
+    "books-topup": {
+      "schedule": "0 8 * * 1",
+      "timezone": "Asia/Kolkata",
+      "function": "api/books/topup"
     }
   }
 }

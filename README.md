@@ -26,6 +26,8 @@ Copy `.env.example` to `.env.local` (or set them in Vercel):
 | `SITE_URL` | Optional; base address for links in emails |
 | `AMAZON_TAG` | Amazon Associates tag added by `/go/...` links |
 | `FLIPKART_AFFID` | Flipkart affiliate id |
+| `ANTHROPIC_API_KEY`, `AI_MODEL` | Claude drafts book details and suggests books (default model `claude-haiku-5-5`) |
+| `GOOGLE_BOOKS_API_KEY` | Optional; a second source for book lookups, better for Indian-language editions |
 | `ALLOW_INDEXING` | Set to `1` on production to let search engines index the site, then redeploy (it is read at build time) |
 
 ## What works now
@@ -43,7 +45,15 @@ Sign in at `/admin` with the `NEWSLETTER_EDITOR` address. A link is emailed; it 
 
 Content is in MongoDB (`books`, `lists`, `tags`, `issues`). Public pages are static and read it through a cache in `lib/catalogue.js`, which every save refreshes, so changes appear without a deploy. `lib/seed.js` is the starting content: it is copied into an empty database once and shown directly when there is no database.
 
-To add many books, use **Import ISBNs** on the Books page. Each ISBN is looked up in Open Library (then Google Books, if `GOOGLE_BOOKS_API_KEY` is set) and kept in `drafts` until it is checked and saved; drafts never appear on public pages. The **Look up** button on the book form does the same for one book.
+To add many books, use **Import or suggest books** on the Books page (`lib/import.js` does the work). There are three ways:
+
+- **Ask Claude for books**: describe a theme, such as "Marathi classics for Class 8". Claude suggests books, with a line on why to read each, and every suggestion is checked in the book databases; ones that can't be found are dropped, so an invented book never becomes a draft.
+- **By title and author**: paste `Title — Author` lines, optionally `— Language` too. Open Library's search (then Google Books, if `GOOGLE_BOOKS_API_KEY` is set) finds the editions, and an Indian edition (ISBN 978-81 or 978-93) in the wanted language with a cover is chosen where there is one.
+- **By ISBN**: each ISBN is looked up in Open Library, then Google Books.
+
+Books already on the site or in drafts, in any edition, are skipped. Everything becomes a draft in `drafts`, and drafts never appear on public pages. The Books page lists them with their suggested genre, moods and summary; tick the right ones and **Publish ticked drafts**, or open one to edit it first. The **Look up** button on the book form does the same lookup for one book.
+
+Every Monday at 8:00 India time, the `books-topup` schedule asks Claude for about a dozen books on the theme of the week (`THEMES` in `lib/import.js`), keeps the ones found as drafts and emails `NEWSLETTER_EDITOR` to review them. It skips the week when 60 or more drafts are already waiting. To run it now: `vercel schedules invoke books-topup`.
 
 Look up also finds the cover picture, and `lib/suggest.js` asks Claude (Anthropic API, `ANTHROPIC_API_KEY`, default model `claude-haiku-5-5`, which `AI_MODEL` can change) to draft the genre, moods, language (when no database has it) and a summary in its own words, from the publisher's description, which is read but never stored. Its answers must be from the site's own lists, and the editor checks everything before saving. Without a key, or if Claude fails or declines, those fields are just left empty.
 

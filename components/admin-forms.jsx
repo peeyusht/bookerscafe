@@ -178,3 +178,14 @@ export function CoverField({ upload, defaultValue = '' }) {
     </fieldset>
   );
 }
+
+// Ticks (or clears) every draft that is ready to publish in the surrounding form.
+export function TickAll() {
+  const ref = useRef(null);
+  const toggle = () => {
+    const boxes = [...ref.current.form.querySelectorAll('input[name="isbn"]:not(:disabled)')];
+    const on = boxes.some((b) => !b.checked);
+    boxes.forEach((b) => { b.checked = on; });
+  };
+  return <button type="button" ref={ref} className="btn btn-line btn-sm" onClick={toggle}>Tick or clear all ready drafts</button>;
+}
