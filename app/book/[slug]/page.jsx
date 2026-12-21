@@ -30,7 +30,7 @@ export default async function BookPage({ params }) {
     isbn: book.isbn,
     inLanguage: languages.find((l) => l.slug === book.language)?.code,
     description: book.summary,
-    url: `https://bookerscafe.com/book/${book.slug}`,
+    url: `https://www.bookerscafe.com/book/${book.slug}`,
   };
   return (
     <>

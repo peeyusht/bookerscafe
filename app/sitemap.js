@@ -1,6 +1,6 @@
 import { getCatalogue } from '@/lib/catalogue';
 import { authorsOf, classes, hasBooks, hasClassList } from '@/lib/data';
-const base = 'https://bookerscafe.com';
+const base = 'https://www.bookerscafe.com';
 export default async function sitemap() {
   const { books, lists, moods, languages, genres } = await getCatalogue();
   const paths = ['', '/discover', '/lists', '/quiz', '/students', '/newsletter', '/publishers', '/about', '/contact', '/privacy', '/terms', '/affiliate-disclosure',

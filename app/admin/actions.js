@@ -100,7 +100,7 @@ async function storeImage(bytes, [ext, type]) {
 async function keepCover(url) {
   if (!url || OURS.test(url)) return url;
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Bookerscafe/1.0 (+https://bookerscafe.com)' }, signal: AbortSignal.timeout(25000) });
+    const res = await fetch(url, { headers: { 'User-Agent': 'Bookerscafe/1.0 (+https://www.bookerscafe.com)' }, signal: AbortSignal.timeout(25000) });
     const bytes = new Uint8Array(await res.arrayBuffer());
     const kind = res.ok && bytes.length > 1000 && bytes.length < 3_000_000 && imageKind(bytes);
     return kind ? await storeImage(bytes, kind) : url;
