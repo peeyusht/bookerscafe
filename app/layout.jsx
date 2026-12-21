@@ -2,7 +2,7 @@ import Link from 'next/link';
 import './globals.css';
 
 export const metadata = {
-  metadataBase: new URL('https://bookerscafe.com'),
+  metadataBase: new URL('https://www.bookerscafe.com'),
   title: { default: 'Bookerscafe — curated reading for India', template: '%s · Bookerscafe' },
   description: 'Find your next book by taste, by class and in your language. Hand-picked lists, a taste quiz and buy links to Amazon and Flipkart.',
   alternates: { canonical: './' }, // each page's own address, without query strings
