@@ -45,7 +45,7 @@ Content is in MongoDB (`books`, `lists`, `tags`, `issues`). Public pages are sta
 
 To add many books, use **Import ISBNs** on the Books page. Each ISBN is looked up in Open Library (then Google Books, if `GOOGLE_BOOKS_API_KEY` is set) and kept in `drafts` until it is checked and saved; drafts never appear on public pages. The **Look up** button on the book form does the same for one book.
 
-Look up also finds the cover picture, and `lib/suggest.js` asks a model through Vercel AI Gateway to draft the genre, moods, language (when no database has it) and a summary in its own words, from the publisher's description, which is read but never stored. The editor checks everything before saving. AI Gateway signs in by itself on Vercel; locally run `vercel env pull`. It needs AI Gateway credit on the Vercel team, and `AI_MODEL` can name another model. If the AI fails, those fields are just left empty.
+Look up also finds the cover picture, and `lib/suggest.js` asks Claude (Anthropic API, `ANTHROPIC_API_KEY`, default model `claude-haiku-5-5`, which `AI_MODEL` can change) to draft the genre, moods, language (when no database has it) and a summary in its own words, from the publisher's description, which is read but never stored. Its answers must be from the site's own lists, and the editor checks everything before saving. Without a key, or if Claude fails or declines, those fields are just left empty.
 
 Covers are Open Library or Google Books pictures, or photos uploaded on the book form. Uploads are shrunk in the browser and stored in the public Vercel Blob store `bookerscafe-covers` (`BLOB_READ_WRITE_TOKEN`), under `covers/` on production and `dev/covers/` elsewhere. Replacing or deleting a book's uploaded photo deletes it from the store.
 
