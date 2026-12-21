@@ -1,5 +1,6 @@
 'use server';
 import { randomUUID } from 'node:crypto';
+import { del, put } from '@vercel/blob';
 import { updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
@@ -8,6 +9,7 @@ import { BOT_ERROR, isBot } from '@/lib/bots';
 import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
 import { lookupIsbn, mapLimit } from '@/lib/lookup';
+import { suggestDetails } from '@/lib/suggest';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
 
@@ -49,21 +51,80 @@ function isbn13(raw) {
 // These addresses are admin pages, so no book can use them.
 const RESERVED = ['new', 'import'];
 
+// Finds the book, then asks the AI to draft the genre, moods and summary. Facts from the book
+// databases win over the AI's guesses; the language falls back to the AI's when no database has it.
+async function findAndSuggest(isbn, cat) {
+  const b = await lookupIsbn(isbn);
+  if (!b) return null;
+  const s = await suggestDetails(b, cat);
+  const language = cat.languages.find((l) => l.code === b.language)?.slug || (b.language ? '' : s?.language ?? '');
+  return { title: b.title, author: b.author, language, languageCode: b.language, publisher: b.publisher, year: b.year, source: b.source, cover: b.cover,
+    genre: s?.genre ?? '', moods: s?.moods ?? [], summary: s?.summary ?? '', ai: Boolean(s) };
+}
+
 // Called by the Look up button with the typed ISBN. Fills the form; saves nothing.
 export async function lookupBook(raw) {
   await requireAdmin();
   const isbn = isbn13(String(raw ?? '').slice(0, 30));
   if (!isbn) return { error: 'That ISBN is not valid. Please check the digits on the back cover.' };
-  const { books, languages } = await getCatalogue();
-  const same = books.find((b) => b.isbn === isbn);
+  const cat = await getCatalogue();
+  const same = cat.books.find((b) => b.isbn === isbn);
   if (same) return { error: `That ISBN is already used by “${same.title}”.` };
-  let found;
-  try { found = await lookupIsbn(isbn); } catch { return { error: 'The book databases could not be reached. Please try again in a minute, or type the details.' }; }
-  if (!found) return { error: 'No record found for this ISBN. Please type the details yourself.' };
-  return { isbn, book: { ...found, language: languages.find((l) => l.code === found.language)?.slug ?? '' }, languageCode: found.language };
+  let book;
+  try { book = await findAndSuggest(isbn, cat); } catch { return { error: 'The book databases could not be reached. Please try again in a minute, or type the details.' }; }
+  if (!book) return { error: 'No record found for this ISBN. Please type the details yourself.' };
+  return { isbn, book };
 }
 
 const IMPORT_MAX = 100;
+
+// Covers come from Open Library, Google Books or our own Blob store, and nowhere else.
+const COVER = /^https:\/\/(covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg|books\.google\.com\/books\/content\?[\w=&-]+|[a-z0-9]+\.public\.blob\.vercel-storage\.com\/(dev\/)?covers\/[\w-]+\.(jpg|png|webp))$/;
+const OURS = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
+const dropCover = (url) => (OURS.test(url ?? '') ? del(url).catch((err) => console.error('Cover delete failed:', err.name)) : null);
+
+// Pictures are checked by their first bytes, not their name, and kept in our Blob store.
+const IMAGE = [['jpg', 'image/jpeg', [0xff, 0xd8, 0xff]], ['png', 'image/png', [0x89, 0x50, 0x4e, 0x47]], ['webp', 'image/webp', [0x52, 0x49, 0x46, 0x46]]];
+const imageKind = (bytes) => {
+  const kind = IMAGE.find(([, , magic]) => magic.every((b, i) => bytes[i] === b));
+  return kind && (kind[0] !== 'webp' || String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') ? kind : null;
+};
+async function storeImage(bytes, [ext, type]) {
+  const folder = process.env.VERCEL_ENV === 'production' ? 'covers' : 'dev/covers';
+  return (await put(`${folder}/${randomUUID()}.${ext}`, Buffer.from(bytes), { access: 'public', contentType: type, addRandomSuffix: false, cacheControlMaxAge: 31536000 })).url;
+}
+
+// Open Library serves covers slowly from archive.org, so a found cover is copied to our store on saving.
+// If that fails, the book keeps the outside address and the page still works.
+async function keepCover(url) {
+  if (!url || OURS.test(url)) return url;
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': 'Bookerscafe/1.0 (+https://bookerscafe.com)' }, signal: AbortSignal.timeout(25000) });
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const kind = res.ok && bytes.length > 1000 && bytes.length < 3_000_000 && imageKind(bytes);
+    return kind ? await storeImage(bytes, kind) : url;
+  } catch (err) {
+    console.error('Cover copy failed:', err.name);
+    return url;
+  }
+}
+
+// The browser shrinks the photo before sending it, so it arrives small.
+export async function uploadCover(f) {
+  await requireAdmin();
+  const file = f.get('file');
+  if (!file || typeof file === 'string' || !file.size) return { error: 'Please choose a photo.' };
+  if (file.size > 900_000) return { error: 'That photo is too large. Please choose a smaller one.' };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = imageKind(bytes);
+  if (!kind) return { error: 'Please choose a JPG, PNG or WebP photo.' };
+  try {
+    return { url: await storeImage(bytes, kind) };
+  } catch (err) {
+    console.error('Cover upload failed:', err.name);
+    return { error: 'The photo could not be uploaded. Please try again.' };
+  }
+}
 
 // Looks up a pasted list of ISBNs and keeps each one as a draft to finish later.
 export async function importIsbns(f) {
@@ -74,25 +135,26 @@ export async function importIsbns(f) {
   if (!valid.length) return { error: invalid.length ? `None of these are valid ISBNs: ${invalid.slice(0, 10).join(', ')}` : 'Please paste at least one ISBN.' };
   if (valid.length > IMPORT_MAX) return { error: `That is ${valid.length} ISBNs. Please import up to ${IMPORT_MAX} at a time.` };
 
-  const { books, languages } = await getCatalogue();
+  const cat = await getCatalogue();
+  const { books } = cat;
   const onSite = new Set(books.map((b) => b.isbn));
   const drafted = new Set((await getDrafts()).map((d) => d.isbn));
   const fresh = valid.filter((i) => !onSite.has(i) && !drafted.has(i));
-  const results = await mapLimit(fresh, 2, lookupIsbn); // gentle on the free databases
+  const results = await mapLimit(fresh, 3, (isbn) => findAndSuggest(isbn, cat)); // gentle on the free databases
   const docs = [];
   const failed = [];
   results.forEach((r, i) => {
     const isbn = fresh[i];
     if (r.error) return failed.push(isbn);
     const b = r.value;
-    docs.push(b
-      ? { isbn, found: true, title: b.title, author: b.author, language: languages.find((l) => l.code === b.language)?.slug ?? '', languageCode: b.language, publisher: b.publisher, year: b.year, source: b.source }
-      : { isbn, found: false, title: '', author: '', language: '' });
+    docs.push(b ? { isbn, found: true, ...b } : { isbn, found: false, title: '', author: '', language: '', moods: [] });
   });
   await addDrafts(docs);
 
   const n = docs.filter((d) => d.found).length;
   const lines = [`Added ${docs.length} draft${docs.length === 1 ? '' : 's'}: ${n} found, ${docs.length - n} not found (type those details yourself).`];
+  const noAi = docs.filter((d) => d.found && !d.ai).length;
+  if (noAi) lines.push(`The AI could not suggest a genre, moods and summary for ${noAi} of them, so please fill those in.`);
   const skipped = (label, list) => list.length && lines.push(`${label}: ${list.length}${list.length <= 10 ? ` (${list.join(', ')})` : ''}.`);
   skipped('Already on the site', valid.filter((i) => onSite.has(i)));
   skipped('Already in drafts', valid.filter((i) => drafted.has(i)));
@@ -114,8 +176,9 @@ export async function saveBook(f) {
   const editing = text(f, 'editing', 100);
   const book = {
     title: text(f, 'title', 200), author: text(f, 'author', 120), isbn: isbn13(text(f, 'isbn', 30)),
-    language: text(f, 'language', 60), genre: text(f, 'genre', 60), moods: f.getAll('moods').map(String).filter((m) => has(moods, m)), summary: text(f, 'summary', 600),
+    language: text(f, 'language', 60), genre: text(f, 'genre', 60), moods: f.getAll('moods').map(String).filter((m) => has(moods, m)), summary: text(f, 'summary', 600), cover: text(f, 'cover', 300),
   };
+  if (book.cover && !COVER.test(book.cover)) return { error: 'That cover picture can’t be used. Please upload it again.' };
   if (!book.title || !book.author || !book.summary) return { error: 'Please fill in the title, author and summary.' };
   if (!authorSlug(book.author)) return { error: 'Please write the author’s name in English letters. It is used in the page address.' };
   if (!book.isbn) return { error: 'That ISBN is not valid. Please check the digits on the back cover.' };
@@ -124,12 +187,16 @@ export async function saveBook(f) {
   const same = books.find((b) => b.isbn === book.isbn && b.slug !== editing);
   if (same) return { error: `That ISBN is already used by “${same.title}”.` };
 
+  const before = editing ? books.find((b) => b.slug === editing) : null;
+  if (book.cover !== before?.cover) book.cover = await keepCover(book.cover);
   if (editing) {
     if (!(await update('books', editing, book))) return { error: 'That book no longer exists.' };
+    if (before?.cover !== book.cover) await dropCover(before?.cover);
   } else {
     const slug = slugify(text(f, 'slug', 100) || book.title);
     if (!slug || RESERVED.includes(slug)) return { error: 'Please fill in the page address in English letters, such as “godaan”.' };
     try { await create('books', slug, { slug, ...book, color: COLORS[books.length % COLORS.length] }); } catch (err) {
+      if (book.cover !== text(f, 'cover', 300)) await dropCover(book.cover); // the copy made above
       if (taken(err)) return { error: `The page address “${slug}” is already used. Please enter a different one.` };
       throw err;
     }
@@ -147,7 +214,9 @@ export async function deleteBook(f) {
   if (list) return { error: `This book is in the list “${list.title}”. Take it out of the list first.` };
   const issue = (await getIssues()).find((i) => uses(i.picks));
   if (issue) return { error: `This book is in newsletter issue ${issue.number}, so it can’t be deleted.` };
+  const cover = (await getCatalogue()).books.find((b) => b.slug === slug)?.cover;
   await remove('books', slug);
+  await dropCover(cover);
   updateTag(CATALOGUE_TAG);
   redirect('/admin/books?deleted=1');
 }

@@ -55,7 +55,7 @@ export default function Quiz({ books, moods, languages, genres }) {
         {results.length === 0 ? <p className="muted">No matches yet. Go back and try another mood or language.</p> : (
           <div className="grid">{results.map(({ b, why }) => (
             <article key={b.slug} className="card">
-              <Link href={`/book/${b.slug}`} className="cover" style={{ background: b.color, height: 180 }}><span>{b.title}</span><small>{b.author}</small></Link>
+              <Link href={`/book/${b.slug}`} className={b.cover ? 'cover photo' : 'cover'} style={{ background: b.color, height: 180 }} aria-label={`${b.title} by ${b.author}`}>{b.cover ? <img src={b.cover} alt="" loading="lazy" /> : <><span>{b.title}</span><small>{b.author}</small></>}</Link>
               <p className="reason">{why}</p>
               <div className="row" style={{ gap: 8 }}>
                 <a href={`/go/${b.slug}/amazon`} rel="sponsored nofollow" className="btn btn-dark btn-sm" style={{ flex: '1 1 110px' }}>Buy on Amazon</a>

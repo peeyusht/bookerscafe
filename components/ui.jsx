@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
+// The book's cover picture when it has one, otherwise a coloured block with the title.
 export function Cover({ book, height = 220 }) {
   return (
-    <Link href={`/book/${book.slug}`} className="cover" style={{ background: book.color, height }} aria-label={`${book.title} by ${book.author}`}>
-      <span>{book.title}</span>
-      <small>{book.author}</small>
+    <Link href={`/book/${book.slug}`} className={book.cover ? 'cover photo' : 'cover'} style={{ background: book.color, height }} aria-label={`${book.title} by ${book.author}`}>
+      {book.cover ? <img src={book.cover} alt="" loading="lazy" decoding="async" /> : <><span>{book.title}</span><small>{book.author}</small></>}
     </Link>
   );
 }
