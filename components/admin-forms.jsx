@@ -1,5 +1,5 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 
 // Submits to a server action without clearing the fields, so a mistake never loses typing.
 export function ActionForm({ action, label, busy = 'Saving…', small = false, children }) {
@@ -72,14 +72,20 @@ export function IsbnField({ lookup, defaultValue }) {
       try { r = await lookup(field('isbn').value); } catch { r = { error: 'Something went wrong. Please try again.' }; }
       if (r.error) return setMsg({ error: r.error });
       field('isbn').value = r.isbn;
-      const fill = (name, value) => { const el = field(name); if (el && value && !el.value) el.value = value; };
-      fill('title', r.book.title);
-      fill('author', r.book.author);
-      fill('language', r.book.language);
       const b = r.book;
+      const fill = (name, value) => { const el = field(name); if (el && value && !el.value) el.value = value; };
+      fill('title', b.title);
+      fill('author', b.author);
+      fill('language', b.language);
+      fill('genre', b.genre);
+      fill('summary', b.summary);
+      const boxes = [...form.querySelectorAll('input[name="moods"]')];
+      if (!boxes.some((x) => x.checked)) boxes.forEach((x) => { x.checked = b.moods.includes(x.value); });
+      if (b.cover) form.dispatchEvent(new CustomEvent('bc:cover', { detail: b.cover }));
       const extra = [b.publisher, b.year].filter(Boolean).join(', ');
-      const lang = !b.language && r.languageCode ? ` Its language (code “${r.languageCode}”) is not in Categories yet.` : '';
-      setMsg({ ok: `Found in ${b.source}: ${b.title}${b.author ? ` by ${b.author}` : ''}${extra ? ` (${extra})` : ''}. Empty fields are filled in; please check they match your copy.${lang}` });
+      const lang = !b.language && b.languageCode ? ` Its language (code “${b.languageCode}”) is not in Categories yet.` : '';
+      const ai = b.ai ? ' The genre, moods and summary are AI suggestions: please read and edit them.' : ' The AI could not suggest a genre, moods or summary, so please add those.';
+      setMsg({ ok: `Found in ${b.source}: ${b.title}${b.author ? ` by ${b.author}` : ''}${extra ? ` (${extra})` : ''}. Empty fields are filled in; please check they match your copy.${lang}${ai}` });
     });
   }
   return (
@@ -112,5 +118,63 @@ export function FilePicker({ target }) {
       <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={load} />
       {err && <span role="alert" style={{ color: '#9B1C1C' }}>{err}</span>}
     </label>
+  );
+}
+
+// Shrinks a photo in the browser to at most 900 px tall, as a JPEG, so uploads stay small.
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / img.height, 600 / img.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('shrink'))), 'image/jpeg', 0.85));
+}
+
+// The cover picture: found by Look up, or uploaded. Its address goes in a hidden "cover" field.
+export function CoverField({ upload, defaultValue = '' }) {
+  const [url, setUrl] = useState(defaultValue);
+  const [err, setErr] = useState('');
+  const [pending, start] = useTransition();
+  const box = useRef(null);
+  useEffect(() => {
+    const form = box.current?.closest('form');
+    const take = (e) => setUrl((now) => now || e.detail);
+    form?.addEventListener('bc:cover', take);
+    return () => form?.removeEventListener('bc:cover', take);
+  }, []);
+  function pick(e) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    setErr('');
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return setErr('Please choose a photo.');
+    start(async () => {
+      try {
+        const f = new FormData();
+        f.append('file', await shrink(file), 'cover.jpg');
+        const r = await upload(f);
+        if (r.error) return setErr(r.error);
+        setUrl(r.url);
+      } catch { setErr('That photo could not be read. Please try a JPG or PNG.'); }
+    });
+  }
+  return (
+    <fieldset ref={box} style={{ border: 0, padding: 0, margin: 0 }}>
+      <legend style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>Cover</legend>
+      <input type="hidden" name="cover" value={url} />
+      <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
+        {url ? <img src={url} alt="Cover" width={96} height={144} style={{ objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }} />
+          : <div className="muted" style={{ width: 96, height: 144, borderRadius: 6, border: '1px dashed var(--line)', display: 'grid', placeItems: 'center', fontSize: 13, textAlign: 'center' }}>No cover</div>}
+        <div className="stack" style={{ gap: 8 }}>
+          <label className="btn btn-line btn-sm" style={{ cursor: 'pointer' }}>{pending ? 'Uploading…' : url ? 'Upload a different photo' : 'Upload a photo'}
+            <input type="file" accept="image/*" onChange={pick} disabled={pending} className="sr" />
+          </label>
+          {url && <button type="button" className="btn btn-line btn-sm" onClick={() => setUrl('')}>Remove cover</button>}
+        </div>
+      </div>
+      {err && <p role="alert" style={{ color: '#9B1C1C', margin: '8px 0 0' }}>{err}</p>}
+    </fieldset>
   );
 }

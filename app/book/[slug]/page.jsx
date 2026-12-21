@@ -22,6 +22,7 @@ export default async function BookPage({ params }) {
     '@context': 'https://schema.org',
     '@type': 'Book',
     name: book.title,
+    ...(book.cover && { image: book.cover }),
     author: { '@type': 'Person', name: book.author },
     isbn: book.isbn,
     inLanguage: languages.find((l) => l.slug === book.language)?.code,
