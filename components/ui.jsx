@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { coverColor } from '@/lib/data';
 
 // The book's cover picture when it has one, otherwise a coloured block with the title.
 export function Cover({ book, height = 220 }) {
   return (
-    <Link href={`/book/${book.slug}`} className={book.cover ? 'cover photo' : 'cover'} style={{ background: book.color, height }} aria-label={`${book.title} by ${book.author}`}>
+    <Link href={`/book/${book.slug}`} className={book.cover ? 'cover photo' : 'cover'} style={{ background: coverColor(book), height }} aria-label={`${book.title} by ${book.author}`}>
       {book.cover ? <img src={book.cover} alt="" loading="lazy" decoding="async" /> : <><span>{book.title}</span><small>{book.author}</small></>}
     </Link>
   );
@@ -32,19 +33,23 @@ export function BookCard({ book, reason }) {
   );
 }
 
-const PAL = [['#2B3A67', '#E9A23B'], ['#1F4D3A', '#F3C26B'], ['#7A3B2E', '#D9D3C4'], ['#8A5A12', '#1F4D3A']];
+// The brand's bookshelf: green, orange and blue spines with white stitch marks, as in the logo.
+const SPINES = ['var(--green-500)', 'var(--orange-500)', 'var(--blue-600)'];
+const HEIGHTS = [[100, 88, 94], [90, 100, 84], [86, 94, 100], [96, 84, 90]];
 
 export function ListCard({ list, i = 0 }) {
-  const [a, b] = PAL[i % PAL.length];
+  const heights = HEIGHTS[i % HEIGHTS.length];
   return (
     <Link href={`/lists/${list.slug}`} className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <div aria-hidden="true" style={{ display: 'flex', gap: 6, height: 110, alignItems: 'flex-end' }}>
-        <div style={{ flex: 1, height: '100%', borderRadius: 4, background: a }} />
-        <div style={{ flex: 1, height: '86%', borderRadius: 4, background: b }} />
-        <div style={{ flex: 1, height: '94%', borderRadius: 4, background: a, opacity: 0.7 }} />
+      <div aria-hidden="true" style={{ display: 'flex', gap: 6, height: 110, alignItems: 'flex-end', background: 'var(--surface-100)', borderRadius: 'var(--radius-md)', padding: '12px 12px 0' }}>
+        {SPINES.map((c, n) => (
+          <div key={c} style={{ width: 34, height: `${heights[n]}%`, borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0', background: c, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 10 }}>
+            <span style={{ width: 16, height: 3, borderRadius: 2, background: '#fff' }} />
+          </div>
+        ))}
       </div>
       <span className="eyebrow" style={{ fontSize: 13 }}>{list.tag}</span>
-      <span style={{ fontFamily: 'var(--serif)', fontSize: 22, lineHeight: 1.25 }}>{list.title}</span>
+      <span style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 24, lineHeight: 1.15 }}>{list.title}</span>
       <span className="muted" style={{ fontSize: 14 }}>{list.items.length} books</span>
     </Link>
   );

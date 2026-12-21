@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { coverColor } from '@/lib/data';
 
 function Chip({ on, onClick, children }) {
   return <button type="button" aria-pressed={on} onClick={onClick} className={`chip${on ? ' on' : ''}`}>{children}</button>;
@@ -35,7 +36,7 @@ export default function Quiz({ books, moods, languages, genres }) {
   return (
     <section className="wrap section stack" style={{ gap: 28, maxWidth: 1000 }}>
       <p className="eyebrow">Taste quiz · step {step + 1} of 4: {steps[step]}</p>
-      <div aria-hidden="true" style={{ height: 6, background: 'var(--paper)', borderRadius: 3 }}><div style={{ height: 6, width: `${(step + 1) * 25}%`, background: 'var(--green)', borderRadius: 3 }} /></div>
+      <div aria-hidden="true" style={{ height: 6, background: 'var(--line)', borderRadius: 3 }}><div style={{ height: 6, width: `${(step + 1) * 25}%`, background: 'var(--blue-500)', borderRadius: 3 }} /></div>
 
       {step === 0 && (<>
         <h1 style={{ fontSize: 40 }}>Pick up to three books you loved</h1>
@@ -55,7 +56,7 @@ export default function Quiz({ books, moods, languages, genres }) {
         {results.length === 0 ? <p className="muted">No matches yet. Go back and try another mood or language.</p> : (
           <div className="grid">{results.map(({ b, why }) => (
             <article key={b.slug} className="card">
-              <Link href={`/book/${b.slug}`} className={b.cover ? 'cover photo' : 'cover'} style={{ background: b.color, height: 180 }} aria-label={`${b.title} by ${b.author}`}>{b.cover ? <img src={b.cover} alt="" loading="lazy" /> : <><span>{b.title}</span><small>{b.author}</small></>}</Link>
+              <Link href={`/book/${b.slug}`} className={b.cover ? 'cover photo' : 'cover'} style={{ background: coverColor(b), height: 180 }} aria-label={`${b.title} by ${b.author}`}>{b.cover ? <img src={b.cover} alt="" loading="lazy" /> : <><span>{b.title}</span><small>{b.author}</small></>}</Link>
               <p className="reason">{why}</p>
               <div className="row" style={{ gap: 8 }}>
                 <a href={`/go/${b.slug}/amazon`} rel="sponsored nofollow" className="btn btn-dark btn-sm" style={{ flex: '1 1 110px' }}>Buy on Amazon</a>
@@ -68,7 +69,7 @@ export default function Quiz({ books, moods, languages, genres }) {
 
       <div className="row">
         {step > 0 && <button type="button" className="btn btn-line" onClick={() => setStep(step - 1)}>Back</button>}
-        {step < 3 && <button type="button" className="btn btn-green" onClick={() => setStep(step + 1)}>{step === 2 ? 'See my picks' : 'Next'}</button>}
+        {step < 3 && <button type="button" className="btn btn-primary" onClick={() => setStep(step + 1)}>{step === 2 ? 'See my picks' : 'Next'}</button>}
         {step === 3 && <button type="button" className="btn btn-line" onClick={() => { setStep(0); setLoved([]); setMood([]); setLang([]); }}>Retake the quiz</button>}
       </div>
     </section>

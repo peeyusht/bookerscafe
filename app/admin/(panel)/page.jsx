@@ -19,7 +19,7 @@ export default async function Admin() {
       <div key={name} className="card">
         <h2 style={{ fontSize: 22 }}><Link href={href}>{name}</Link></h2>
         <span style={{ fontSize: 32 }}>{n}</span>
-        <div><Link href={`${href}/new`} className="btn btn-green btn-sm">{add}</Link></div>
+        <div><Link href={`${href}/new`} className="btn btn-primary btn-sm">{add}</Link></div>
       </div>))}
     </div>
   </>);

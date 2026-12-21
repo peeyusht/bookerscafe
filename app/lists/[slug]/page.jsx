@@ -17,7 +17,7 @@ export default async function ListPage({ params }) {
           <li key={book.slug}>
             <div style={{ width: 140 }}><Cover book={book} height={200} /></div>
             <div className="stack" style={{ flex: '1 1 320px', gap: 10 }}>
-              <span className="muted" style={{ fontFamily: 'var(--serif)', fontSize: 22 }}>{i + 1}</span>
+              <span className="muted" style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 24, color: 'var(--orange-700)' }}>{i + 1}</span>
               <h2 style={{ fontSize: 26 }}><Link href={`/book/${book.slug}`} style={{ color: 'inherit' }}>{book.title}</Link></h2>
               <span className="muted">{book.author}</span>
               <p className="reason" style={{ maxWidth: 560 }}>{note}</p>
