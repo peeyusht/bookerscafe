@@ -9,7 +9,10 @@ export async function generateStaticParams() { return (await getCatalogue()).boo
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const b = (await getCatalogue()).books.find((x) => x.slug === slug);
-  return b ? { title: `${b.title} by ${b.author}`, description: b.summary } : {};
+  if (!b) return {};
+  // A shared link shows the cover when there is one, otherwise the site's own picture.
+  const share = b.cover ? { openGraph: { siteName: 'Bookerscafe', type: 'book', locale: 'en_IN', images: [{ url: b.cover, alt: `Cover of ${b.title}` }] }, twitter: { card: 'summary', images: [b.cover] } } : {};
+  return { title: `${b.title} by ${b.author}`, description: b.summary, ...share };
 }
 
 export default async function BookPage({ params }) {

@@ -40,8 +40,9 @@ label.field .input { flex: none; width: 100%; } /* .input grows along a row; her
 .card { border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #fff; }
 .cover { border-radius: 6px 12px 12px 6px; padding: 20px; color: var(--paper); font-family: var(--serif); font-size: 22px; line-height: 1.2; display: flex; flex-direction: column; justify-content: space-between; text-decoration: none; }
 .cover small { font-family: var(--sans); font-size: 13px; }
-.cover.photo { padding: 0; overflow: hidden; }
-.cover.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover.photo { padding: 0; overflow: hidden; background: var(--paper) !important; }
+/* The whole cover shows, whatever the box's shape: never cropped. */
+.cover.photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 label.btn:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
 .reason { margin: 0; font-size: 15px; background: var(--paper); border-radius: 10px; padding: 12px 14px; }
 .muted { color: var(--muted); }
