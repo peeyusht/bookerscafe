@@ -5,8 +5,9 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { adminReady, endSession, requireAdmin, sendLoginLink, signInWith } from '@/lib/admin';
 import { BOT_ERROR, isBot } from '@/lib/bots';
-import { CATALOGUE_TAG, create, getCatalogue, getIssues, remove, update } from '@/lib/catalogue';
+import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
+import { lookupIsbn, mapLimit } from '@/lib/lookup';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
 
@@ -45,6 +46,68 @@ function isbn13(raw) {
   return d + ((10 - (sum13(d) % 10)) % 10);
 }
 
+// These addresses are admin pages, so no book can use them.
+const RESERVED = ['new', 'import'];
+
+// Called by the Look up button with the typed ISBN. Fills the form; saves nothing.
+export async function lookupBook(raw) {
+  await requireAdmin();
+  const isbn = isbn13(String(raw ?? '').slice(0, 30));
+  if (!isbn) return { error: 'That ISBN is not valid. Please check the digits on the back cover.' };
+  const { books, languages } = await getCatalogue();
+  const same = books.find((b) => b.isbn === isbn);
+  if (same) return { error: `That ISBN is already used by “${same.title}”.` };
+  let found;
+  try { found = await lookupIsbn(isbn); } catch { return { error: 'The book databases could not be reached. Please try again in a minute, or type the details.' }; }
+  if (!found) return { error: 'No record found for this ISBN. Please type the details yourself.' };
+  return { isbn, book: { ...found, language: languages.find((l) => l.code === found.language)?.slug ?? '' }, languageCode: found.language };
+}
+
+const IMPORT_MAX = 100;
+
+// Looks up a pasted list of ISBNs and keeps each one as a draft to finish later.
+export async function importIsbns(f) {
+  await requireAdmin();
+  const tokens = String(f.get('isbns') ?? '').slice(0, 100000).split(/[\s,;|"']+/).filter((t) => t.replace(/\D/g, '').length >= 9);
+  const valid = [...new Set(tokens.map(isbn13).filter(Boolean))];
+  const invalid = tokens.filter((t) => !isbn13(t));
+  if (!valid.length) return { error: invalid.length ? `None of these are valid ISBNs: ${invalid.slice(0, 10).join(', ')}` : 'Please paste at least one ISBN.' };
+  if (valid.length > IMPORT_MAX) return { error: `That is ${valid.length} ISBNs. Please import up to ${IMPORT_MAX} at a time.` };
+
+  const { books, languages } = await getCatalogue();
+  const onSite = new Set(books.map((b) => b.isbn));
+  const drafted = new Set((await getDrafts()).map((d) => d.isbn));
+  const fresh = valid.filter((i) => !onSite.has(i) && !drafted.has(i));
+  const results = await mapLimit(fresh, 2, lookupIsbn); // gentle on the free databases
+  const docs = [];
+  const failed = [];
+  results.forEach((r, i) => {
+    const isbn = fresh[i];
+    if (r.error) return failed.push(isbn);
+    const b = r.value;
+    docs.push(b
+      ? { isbn, found: true, title: b.title, author: b.author, language: languages.find((l) => l.code === b.language)?.slug ?? '', languageCode: b.language, publisher: b.publisher, year: b.year, source: b.source }
+      : { isbn, found: false, title: '', author: '', language: '' });
+  });
+  await addDrafts(docs);
+
+  const n = docs.filter((d) => d.found).length;
+  const lines = [`Added ${docs.length} draft${docs.length === 1 ? '' : 's'}: ${n} found, ${docs.length - n} not found (type those details yourself).`];
+  const skipped = (label, list) => list.length && lines.push(`${label}: ${list.length}${list.length <= 10 ? ` (${list.join(', ')})` : ''}.`);
+  skipped('Already on the site', valid.filter((i) => onSite.has(i)));
+  skipped('Already in drafts', valid.filter((i) => drafted.has(i)));
+  skipped('Could not be checked, so not added; please try them again later', failed);
+  skipped('Not valid ISBNs, skipped', invalid);
+  return { ok: lines.join('\n') };
+}
+
+export async function deleteDraft(f) {
+  await requireAdmin();
+  const isbn = isbn13(text(f, 'id', 30));
+  if (isbn) await remove('drafts', isbn);
+  redirect('/admin/books?deleted=1');
+}
+
 export async function saveBook(f) {
   await requireAdmin();
   const { books, genres, moods, languages } = await getCatalogue();
@@ -65,11 +128,12 @@ export async function saveBook(f) {
     if (!(await update('books', editing, book))) return { error: 'That book no longer exists.' };
   } else {
     const slug = slugify(text(f, 'slug', 100) || book.title);
-    if (!slug || slug === 'new') return { error: 'Please fill in the page address in English letters, such as “godaan”.' };
+    if (!slug || RESERVED.includes(slug)) return { error: 'Please fill in the page address in English letters, such as “godaan”.' };
     try { await create('books', slug, { slug, ...book, color: COLORS[books.length % COLORS.length] }); } catch (err) {
       if (taken(err)) return { error: `The page address “${slug}” is already used. Please enter a different one.` };
       throw err;
     }
+    await remove('drafts', book.isbn); // a finished draft becomes this book
   }
   updateTag(CATALOGUE_TAG);
   redirect('/admin/books?saved=1');

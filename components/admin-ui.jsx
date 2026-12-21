@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { ActionForm } from './admin-forms';
 
-export function AdminHead({ title, add, view }) {
+export function AdminHead({ title, add, more, view }) {
   return (
     <div className="row between" style={{ alignItems: 'center' }}>
       <h1 style={{ fontSize: 38 }}>{title}</h1>
-      {add && <Link href={add[0]} className="btn btn-green btn-sm">{add[1]}</Link>}
+      {(add || more) && <div className="row" style={{ gap: 8 }}>
+        {more && <Link href={more[0]} className="btn btn-line btn-sm">{more[1]}</Link>}
+        {add && <Link href={add[0]} className="btn btn-green btn-sm">{add[1]}</Link>}
+      </div>}
       {view && <Link href={view}>View on site</Link>}
     </div>
   );

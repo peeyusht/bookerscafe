@@ -20,8 +20,8 @@ export function ActionForm({ action, label, busy = 'Saving…', small = false, c
     <form onSubmit={onSubmit} className="stack" style={{ gap: small ? 8 : 18, maxWidth: 760 }}>
       {children}
       <div><button className={`btn ${small ? 'btn-line btn-sm' : 'btn-green'}`} disabled={pending}>{pending ? busy : label}</button></div>
-      {msg.error && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{msg.error}</p>}
-      {msg.ok && <p role="status" className="notice" style={{ margin: 0 }}>{msg.ok}</p>}
+      {msg.error && <p role="alert" style={{ color: '#9B1C1C', margin: 0, whiteSpace: 'pre-line' }}>{msg.error}</p>}
+      {msg.ok && <p role="status" className="notice" style={{ margin: 0, whiteSpace: 'pre-line' }}>{msg.ok}</p>}
     </form>
   );
 }
@@ -56,5 +56,61 @@ export function BookRows({ books, initial = [], fixed = 0 }) {
       ))}
       {!fixed && <div><button type="button" className="btn btn-line btn-sm" onClick={add}>Add another book</button></div>}
     </fieldset>
+  );
+}
+
+// The ISBN field with a Look up button. It fills only empty fields, so nothing typed is overwritten.
+export function IsbnField({ lookup, defaultValue }) {
+  const [msg, setMsg] = useState({});
+  const [pending, start] = useTransition();
+  function find(e) {
+    const form = e.currentTarget.form;
+    const field = (name) => form.elements.namedItem(name);
+    setMsg({});
+    start(async () => {
+      let r;
+      try { r = await lookup(field('isbn').value); } catch { r = { error: 'Something went wrong. Please try again.' }; }
+      if (r.error) return setMsg({ error: r.error });
+      field('isbn').value = r.isbn;
+      const fill = (name, value) => { const el = field(name); if (el && value && !el.value) el.value = value; };
+      fill('title', r.book.title);
+      fill('author', r.book.author);
+      fill('language', r.book.language);
+      const b = r.book;
+      const extra = [b.publisher, b.year].filter(Boolean).join(', ');
+      const lang = !b.language && r.languageCode ? ` Its language (code “${r.languageCode}”) is not in Categories yet.` : '';
+      setMsg({ ok: `Found in ${b.source}: ${b.title}${b.author ? ` by ${b.author}` : ''}${extra ? ` (${extra})` : ''}. Empty fields are filled in; please check they match your copy.${lang}` });
+    });
+  }
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <label className="field">ISBN, from the back cover
+        <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+          <input className="input" name="isbn" required maxLength={30} defaultValue={defaultValue} style={{ flex: 1 }} />
+          <button type="button" className="btn btn-line btn-sm" onClick={find} disabled={pending}>{pending ? 'Looking up…' : 'Look up'}</button>
+        </div>
+      </label>
+      {msg.error && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{msg.error}</p>}
+      {msg.ok && <p role="status" className="notice" style={{ margin: 0 }}>{msg.ok}</p>}
+    </div>
+  );
+}
+
+// Loads a .csv or .txt file into the form's ISBN box, where it can be checked before importing.
+export function FilePicker({ target }) {
+  const [err, setErr] = useState('');
+  async function load(e) {
+    const file = e.currentTarget.files?.[0];
+    const box = e.currentTarget.form.elements.namedItem(target);
+    setErr('');
+    if (!file) return;
+    if (file.size > 1_000_000 || !/\.(csv|txt)$/i.test(file.name)) return setErr('Please choose a .csv or .txt file under 1 MB. From Excel, use File › Save As › CSV.');
+    box.value = await file.text();
+  }
+  return (
+    <label className="field">Or load a spreadsheet saved as CSV
+      <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={load} />
+      {err && <span role="alert" style={{ color: '#9B1C1C' }}>{err}</span>}
+    </label>
   );
 }

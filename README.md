@@ -43,6 +43,8 @@ Sign in at `/admin` with the `NEWSLETTER_EDITOR` address. A link is emailed; it 
 
 Content is in MongoDB (`books`, `lists`, `tags`, `issues`). Public pages are static and read it through a cache in `lib/catalogue.js`, which every save refreshes, so changes appear without a deploy. `lib/seed.js` is the starting content: it is copied into an empty database once and shown directly when there is no database.
 
+To add many books, use **Import ISBNs** on the Books page. Each ISBN is looked up in Open Library (then Google Books, if `GOOGLE_BOOKS_API_KEY` is set) and kept in `drafts` until the genre, moods and summary are added; drafts never appear on public pages. The **Look up** button on the book form fills the title, author and language the same way. Summaries are always written by hand.
+
 Every admin page and action must call `requireAdmin()` first.
 
 ## Friday newsletter
