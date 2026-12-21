@@ -8,7 +8,7 @@ import { adminReady, endSession, requireAdmin, sendLoginLink, signInWith } from 
 import { BOT_ERROR, isBot } from '@/lib/bots';
 import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
-import { lookupIsbn, mapLimit } from '@/lib/lookup';
+import { lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
 import { suggestDetails } from '@/lib/suggest';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
@@ -62,13 +62,14 @@ async function findAndSuggest(isbn, cat) {
     genre: s?.genre ?? '', moods: s?.moods ?? [], summary: s?.summary ?? '', ai: Boolean(s) };
 }
 
-// Called by the Look up button with the typed ISBN. Fills the form; saves nothing.
-export async function lookupBook(raw) {
+// Called by the Look up button with the typed ISBN, and the book's address when editing one.
+// Fills the form; saves nothing.
+export async function lookupBook(raw, editing = '') {
   await requireAdmin();
   const isbn = isbn13(String(raw ?? '').slice(0, 30));
   if (!isbn) return { error: 'That ISBN is not valid. Please check the digits on the back cover.' };
   const cat = await getCatalogue();
-  const same = cat.books.find((b) => b.isbn === isbn);
+  const same = cat.books.find((b) => b.isbn === isbn && b.slug !== editing);
   if (same) return { error: `That ISBN is already used by “${same.title}”.` };
   let book;
   try { book = await findAndSuggest(isbn, cat); } catch { return { error: 'The book databases could not be reached. Please try again in a minute, or type the details.' }; }
@@ -160,6 +161,32 @@ export async function importIsbns(f) {
   skipped('Already in drafts', valid.filter((i) => drafted.has(i)));
   skipped('Could not be checked, so not added; please try them again later', failed);
   skipped('Not valid ISBNs, skipped', invalid);
+  return { ok: lines.join('\n') };
+}
+
+// Gives covers to books that have none, when the ISBN's record is clearly the same book.
+export async function findCovers() {
+  await requireAdmin();
+  const missing = (await getCatalogue()).books.filter((b) => !b.cover);
+  if (!missing.length) return { ok: 'Every book already has a cover.' };
+  const results = await mapLimit(missing, 2, async (b) => {
+    const found = await lookupIsbn(b.isbn);
+    if (!found) return 'none';
+    if (!sameBook(b, found)) return `other:${found.title}`;
+    if (!found.cover) return 'none';
+    const cover = await keepCover(found.cover);
+    if (!OURS.test(cover)) return 'failed'; // Open Library too slow; try again later
+    if (!(await update('books', b.slug, { cover }))) await dropCover(cover);
+    return 'added';
+  });
+  const names = (kind) => missing.filter((_, i) => (results[i].value ?? 'failed').split(':')[0] === kind).map((b) => b.title);
+  const added = names('added');
+  if (added.length) updateTag(CATALOGUE_TAG);
+  const lines = [`Covers added: ${added.length}${added.length ? ` (${added.join(', ')})` : ''}.`];
+  const other = missing.map((b, i) => [b, results[i].value]).filter(([, r]) => r?.startsWith('other:'));
+  if (other.length) lines.push(`Not added, because the ISBN belongs to a different book in Open Library, so please check these ISBNs against your copy:\n${other.map(([b, r]) => `• ${b.title} (ISBN ${b.isbn}) is listed as “${r.slice(6)}”`).join('\n')}`);
+  if (names('none').length) lines.push(`No cover found: ${names('none').join(', ')}. You can upload a photo on the book’s page.`);
+  if (names('failed').length) lines.push(`Could not be fetched just now, please try again later: ${names('failed').join(', ')}.`);
   return { ok: lines.join('\n') };
 }
 

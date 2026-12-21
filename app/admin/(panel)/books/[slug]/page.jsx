@@ -32,7 +32,7 @@ export default async function EditBook({ params, searchParams }) {
     <ActionForm action={saveBook} label={book ? 'Save changes' : 'Add book'}>
       {book && <input type="hidden" name="editing" value={book.slug} />}
       {draft && <input type="hidden" name="draft" value={draft.isbn} />}
-      <IsbnField lookup={lookupBook} defaultValue={v?.isbn} />
+      <IsbnField lookup={lookupBook} defaultValue={v?.isbn} editing={book?.slug} />
       <label className="field">Title<input className="input" name="title" required maxLength={200} defaultValue={v?.title} /></label>
       <label className="field">Author, in English letters<input className="input" name="author" required maxLength={120} defaultValue={v?.author} list="authors" autoComplete="off" /></label>
       <datalist id="authors">{authorsOf(books).map((a) => <option key={a.slug} value={a.name} />)}</datalist>
