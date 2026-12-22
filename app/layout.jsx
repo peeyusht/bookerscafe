@@ -47,6 +47,9 @@ export default function RootLayout({ children }) {
               <Link href="/affiliate-disclosure">Affiliate disclosure</Link>
             </div>
           </div>
+          <div className="wrap" style={{ padding: '16px 24px 24px', borderTop: '1px solid rgba(255,255,255,0.15)', fontSize: 14 }}>
+            © {new Date().getFullYear()} Booker&apos;s Cafe, a <a href="https://www.pavaktech.com/">Pavak Technologies Pvt Ltd</a> company.
+          </div>
         </footer>
       </body>
     </html>
