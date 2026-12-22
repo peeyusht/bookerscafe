@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
 import { getCatalogue, getDrafts } from '@/lib/catalogue';
-import { COVER_LABEL, coverStatus } from '@/lib/covers';
+import { CHECK_BATCH, COVER_LABEL, coverStatus } from '@/lib/covers';
 import { nameOf } from '@/lib/data';
 import { isComplete } from '@/lib/import';
 import { aiReady } from '@/lib/suggest';
@@ -76,7 +76,7 @@ export default async function Books({ searchParams }) {
         {SHOWS.map((s) => <Link key={s} href={link(s)} className="pill" aria-current={show === s ? 'true' : undefined}>{COVER_LABEL[s]} ({count(s)})</Link>)}
       </div>
       <div className="covertools">
-        {aiReady() && <ActionForm action={checkCovers} label={toCheck ? `Check ${toCheck} cover${toCheck === 1 ? '' : 's'} with Claude` : 'Every cover is checked'} busy="Claude is looking at the covers… (up to 3 minutes)" small />}
+        {aiReady() && <ActionForm action={checkCovers} label={!toCheck ? 'Every cover is checked' : toCheck > CHECK_BATCH ? `Check the next ${CHECK_BATCH} of ${toCheck} covers with Claude` : `Check ${toCheck} cover${toCheck === 1 ? '' : 's'} with Claude`} busy="Claude is looking at the covers… (up to 3 minutes)" small />}
         {count('none') > 0 && <ActionForm action={findCovers} label="Find missing covers" busy="Finding covers… (about a minute)" small />}
       </div>
       <div className="tablewrap">
