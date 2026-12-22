@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import './globals.css';
+import { PublicOnly } from '@/components/AdminNav';
 import { SiteNav } from '@/components/SiteNav';
 
 export const metadata = {
@@ -20,7 +21,7 @@ export default function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <header className="site">
+        <PublicOnly><header className="site">
           <div className="bar">
             <Link href="/" className="logo"><img src="/brand/logo.png" alt="Booker's Cafe, home" width="1224" height="289" /></Link>
             <SiteNav />
@@ -32,9 +33,9 @@ export default function RootLayout({ children }) {
               </button>
             </form>
           </div>
-        </header>
+        </header></PublicOnly>
         <main>{children}</main>
-        <footer className="site">
+        <PublicOnly><footer className="site">
           <div className="wrap" style={{ padding: '48px 24px', display: 'flex', flexWrap: 'wrap', gap: 40, justifyContent: 'space-between' }}>
             <div className="stack" style={{ gap: 14, flex: '1 1 280px' }}>
               <span className="footlogo"><img src="/brand/logo.png" alt="Booker's Cafe" width="1224" height="289" loading="lazy" /></span>
@@ -55,7 +56,7 @@ export default function RootLayout({ children }) {
           <div className="wrap" style={{ padding: '16px 24px 24px', borderTop: '1px solid rgba(255,255,255,0.15)', fontSize: 14 }}>
             © {new Date().getFullYear()} Booker&apos;s Cafe, a <a href="https://www.pavaktech.com/">Pavak Technologies Pvt Ltd</a> company.
           </div>
-        </footer>
+        </footer></PublicOnly>
       </body>
     </html>
   );

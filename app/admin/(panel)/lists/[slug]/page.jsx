@@ -16,7 +16,7 @@ export default async function EditList({ params }) {
   const list = slug === 'new' ? null : lists.find((l) => l.slug === slug);
   if (slug !== 'new' && !list) notFound();
   return (<>
-    <AdminHead title={list ? list.title : 'Add a list'} view={list && `/lists/${list.slug}`} />
+    <AdminHead kicker="Reading list" title={list ? list.title : 'Add a list'} view={list && `/lists/${list.slug}`} />
     <ActionForm action={saveList} label={list ? 'Save changes' : 'Add list'}>
       {list && <input type="hidden" name="editing" value={list.slug} />}
       <label className="field">Title<input className="input" name="title" required maxLength={120} defaultValue={list?.title} /></label>

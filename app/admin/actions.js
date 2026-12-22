@@ -6,10 +6,12 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { adminReady, endSession, requireAdmin, sendLoginLink, signInWith } from '@/lib/admin';
 import { BOT_ERROR, isBot } from '@/lib/bots';
-import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
+import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDraft, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
 import { draftsFromTheme, draftsFromTitles, findAndSuggest, isComplete, isbn13, parseTitles } from '@/lib/import';
-import { lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
+import { coverStatus } from '@/lib/covers';
+import { findEditions, lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
+import { aiReady, checkCover } from '@/lib/suggest';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
 
@@ -168,6 +170,56 @@ export async function findCovers() {
   return { ok: lines.join('\n') };
 }
 
+const CHECK_MAX = 40;
+
+// Asks Claude to look at the covers of drafts and books not checked yet, a batch at a time,
+// and keeps each answer with the picture it was about.
+export async function checkCovers() {
+  await requireAdmin();
+  if (!aiReady()) return { error: 'Set ANTHROPIC_API_KEY in Vercel to check covers.' };
+  const [{ books }, drafts] = await Promise.all([getCatalogue(), getDrafts()]);
+  const todo = [...drafts.map((d) => ['drafts', d.isbn, d]), ...books.map((b) => ['books', b.slug, b])].filter(([, , b]) => coverStatus(b) === 'unchecked');
+  if (!todo.length) return { ok: 'Every cover has been checked.' };
+  const batch = todo.slice(0, CHECK_MAX);
+  const results = await mapLimit(batch, 4, async ([name, id, b]) => {
+    const r = await checkCover(b);
+    if (!r) return null;
+    await update(name, id, { coverCheck: { cover: b.cover, ok: r.ok, note: r.note, at: new Date() } });
+    return r;
+  });
+  updateTag(CATALOGUE_TAG);
+  const done = results.filter((r) => r.value);
+  const flagged = batch.filter((_, i) => results[i].value && !results[i].value.ok);
+  const lines = [`Checked ${done.length} cover${done.length === 1 ? '' : 's'}.`];
+  if (flagged.length) lines.push(`Flagged ${flagged.length}: ${flagged.map(([, , b]) => b.title).join('; ')}. They are marked below.`);
+  else if (done.length) lines.push('None look wrong.');
+  if (done.length < batch.length) lines.push(`${batch.length - done.length} could not be checked just now; please try again later.`);
+  if (todo.length > batch.length) lines.push(`${todo.length - batch.length} more to check: press the button again.`);
+  return { ok: lines.join('\n') };
+}
+
+// Covers of other editions of the same book, for the editor to choose from. Saves nothing.
+export async function otherCovers(raw) {
+  await requireAdmin();
+  const title = String(raw?.title ?? '').trim().slice(0, 200);
+  const author = String(raw?.author ?? '').trim().slice(0, 120);
+  if (!title || !author) return { error: 'Please fill in the title and author first.' };
+  const { languages } = await getCatalogue();
+  const code = languages.find((l) => l.slug === raw?.language)?.code || 'en';
+  let eds;
+  try { eds = await findEditions(title, author, code); } catch { return { error: 'The book databases could not be reached. Please try again in a minute.' }; }
+  const tries = eds.filter((e) => e.cover && e.isbn !== isbn13(String(raw?.isbn ?? ''))).slice(0, 8);
+  const found = await mapLimit(tries, 3, (e) => lookupIsbn(e.isbn));
+  const seen = new Set([String(raw?.cover ?? '')]);
+  const covers = [];
+  tries.forEach((e, i) => {
+    const url = found[i].value?.cover;
+    if (url && COVER.test(url) && !seen.has(url)) { seen.add(url); covers.push({ isbn: e.isbn, url }); }
+  });
+  if (!covers.length) return { error: 'No other edition with a cover was found. You can upload a photo instead.' };
+  return { covers: covers.slice(0, 6) };
+}
+
 // One line per book for the messages below: "Godaan (Premchand)".
 const named = (list) => list.map((w) => `${w.title}${w.author ? ` (${w.author})` : ''}`).join('; ');
 
@@ -228,6 +280,7 @@ export async function publishDrafts(f) {
     if (!slug || RESERVED.includes(slug)) return 'slug';
     const cover = d.cover && COVER.test(d.cover) ? await keepCover(d.cover) : '';
     const book = { title: d.title, author: d.author, isbn: d.isbn, language: d.language, genre: d.genre, moods: d.moods, summary: d.summary.slice(0, 600), cover };
+    if (cover && d.coverCheck?.cover === d.cover) book.coverCheck = { ...d.coverCheck, cover }; // the same picture, copied
     try { await create('books', slug, { slug, ...book, color: COLORS[(cat.books.length + i) % COLORS.length] }); } catch (err) {
       await dropCover(cover !== d.cover ? cover : '');
       if (taken(err)) return 'slug';
@@ -271,7 +324,11 @@ export async function saveBook(f) {
   if (same) return { error: `That ISBN is already used by “${same.title}”.` };
 
   const before = editing ? books.find((b) => b.slug === editing) : null;
+  const typed = book.cover;
   if (book.cover !== before?.cover) book.cover = await keepCover(book.cover);
+  // A finished draft keeps Claude's look at its cover, if it is still the same picture.
+  const draftCheck = !editing && (await getDraft(isbn13(text(f, 'draft', 30)) || '-'))?.coverCheck;
+  if (book.cover && draftCheck?.cover === typed) book.coverCheck = { ...draftCheck, cover: book.cover };
   if (editing) {
     if (!(await update('books', editing, book))) return { error: 'That book no longer exists.' };
     if (before?.cover !== book.cover) await dropCover(before?.cover);

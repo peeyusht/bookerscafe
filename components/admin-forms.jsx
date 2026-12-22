@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 // Submits to a server action without clearing the fields, so a mistake never loses typing.
-export function ActionForm({ action, label, busy = 'Saving…', small = false, children }) {
+export function ActionForm({ action, label, busy = 'Saving…', small = false, wide = false, children }) {
   const [msg, setMsg] = useState({});
   const [pending, start] = useTransition();
   function onSubmit(e) {
@@ -17,7 +17,7 @@ export function ActionForm({ action, label, busy = 'Saving…', small = false, c
     });
   }
   return (
-    <form onSubmit={onSubmit} className="stack" style={{ gap: small ? 8 : 18, maxWidth: 760 }}>
+    <form onSubmit={onSubmit} className="stack" style={{ gap: small ? 8 : 18, maxWidth: wide ? 'none' : 760 }}>
       {children}
       <div><button className={`btn ${small ? 'btn-line btn-sm' : 'btn-primary'}`} disabled={pending}>{pending ? busy : label}</button></div>
       {msg.error && <p role="alert" style={{ color: '#9B1C1C', margin: 0, whiteSpace: 'pre-line' }}>{msg.error}</p>}
@@ -132,11 +132,14 @@ async function shrink(file) {
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('shrink'))), 'image/jpeg', 0.85));
 }
 
-// The cover picture: found by Look up, or uploaded. Its address goes in a hidden "cover" field.
-export function CoverField({ upload, defaultValue = '' }) {
+// The cover picture: found by Look up, chosen from another edition, or uploaded. Its address goes in a
+// hidden "cover" field. `check` is Claude's last look at the saved picture, shown while it is unchanged.
+export function CoverField({ upload, findOthers, defaultValue = '', check = null, title = '' }) {
   const [url, setUrl] = useState(defaultValue);
   const [err, setErr] = useState('');
+  const [others, setOthers] = useState(null);
   const [pending, start] = useTransition();
+  const [finding, startFind] = useTransition();
   const box = useRef(null);
   useEffect(() => {
     const form = box.current?.closest('form');
@@ -160,21 +163,48 @@ export function CoverField({ upload, defaultValue = '' }) {
       } catch { setErr('That photo could not be read. Please try a JPG or PNG.'); }
     });
   }
+  function find() {
+    const form = box.current.closest('form');
+    const v = (name) => form.elements.namedItem(name)?.value ?? '';
+    setErr('');
+    setOthers(null);
+    startFind(async () => {
+      let r;
+      try { r = await findOthers({ title: v('title'), author: v('author'), language: v('language'), isbn: v('isbn'), cover: url }); } catch { r = { error: 'Something went wrong. Please try again.' }; }
+      if (r.error) return setErr(r.error);
+      setOthers(r.covers);
+    });
+  }
+  const checked = check && url && url === defaultValue ? check : null;
   return (
-    <fieldset ref={box} style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend style={{ fontSize: 15, fontWeight: 500, marginBottom: 8 }}>Cover</legend>
+    <fieldset ref={box} className="coverpanel">
+      <legend><h2>Cover</h2></legend>
       <input type="hidden" name="cover" value={url} />
-      <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
-        {url ? <img src={url} alt="Cover" width={96} height={144} style={{ objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }} />
-          : <div className="muted" style={{ width: 96, height: 144, borderRadius: 6, border: '1px dashed var(--line)', display: 'grid', placeItems: 'center', fontSize: 13, textAlign: 'center' }}>No cover</div>}
-        <div className="stack" style={{ gap: 8 }}>
-          <label className="btn btn-line btn-sm" style={{ cursor: 'pointer' }}>{pending ? 'Uploading…' : url ? 'Upload a different photo' : 'Upload a photo'}
-            <input type="file" accept="image/*" onChange={pick} disabled={pending} className="sr" />
-          </label>
-          {url && <button type="button" className="btn btn-line btn-sm" onClick={() => setUrl('')}>Remove cover</button>}
-        </div>
+      <div className="coverbig">
+        {url ? <img src={url} alt={`Cover of ${title || 'this book'}`} /> : <div className="nocover">No cover. The site shows a coloured block with the title.</div>}
+        {checked && <span className={`tag ${checked.ok ? 'ok' : 'bad'}`}>{checked.ok ? 'Looks right' : checked.note}</span>}
       </div>
-      {err && <p role="alert" style={{ color: '#9B1C1C', margin: '8px 0 0' }}>{err}</p>}
+      <p className="muted small">Check it is the front cover, not a title page, with no stickers or price tags.</p>
+      <div className="stack" style={{ gap: 8 }}>
+        <label className="btn btn-line btn-sm" style={{ cursor: 'pointer' }}>{pending ? 'Uploading…' : 'Upload a photo'}
+          <input type="file" accept="image/*" onChange={pick} disabled={pending} className="sr" />
+        </label>
+        {findOthers && <button type="button" className="btn btn-line btn-sm" onClick={find} disabled={finding}>{finding ? 'Looking for editions…' : 'Find another edition’s cover'}</button>}
+        {url && <button type="button" className="btn btn-line btn-sm danger" onClick={() => setUrl('')}>Remove cover</button>}
+      </div>
+      {err && <p role="alert" style={{ color: '#9B1C1C', margin: 0 }}>{err}</p>}
+      {others && (
+        <div className="stack" style={{ gap: 8 }}>
+          <p className="small" style={{ margin: 0 }}>Click a cover to use it. The book keeps its own ISBN.</p>
+          <div className="pickcovers">
+            {others.map((o) => (
+              <button key={o.url} type="button" onClick={() => { setUrl(o.url); setOthers(null); }} aria-label={`Use the cover of ISBN ${o.isbn}`}>
+                <img src={o.url} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </fieldset>
   );
 }

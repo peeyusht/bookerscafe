@@ -12,12 +12,12 @@ export const maxDuration = 300; // a batch of lookups and AI suggestions can tak
 export default async function ImportBooks() {
   await requireAdmin();
   return (<>
-    <AdminHead title="Import books" />
-    <p className="lead" style={{ margin: 0 }}>Three ways to add many books at once. Each book is looked up in Open Library, Claude drafts its genre,
+    <AdminHead kicker="Add many books at once" title="Import books" />
+    <p className="lead" style={{ margin: 0 }}>Three ways to add many books at once. Each book is looked up in Open Library and Google Books, Claude drafts its genre,
       moods and summary, and it is saved as a draft. Drafts stay off the site until you check and publish them.</p>
 
-    <section className="stack" style={{ gap: 12 }}>
-      <h2 style={{ fontSize: 24 }}>Ask Claude for books</h2>
+    <section className="card">
+      <div><p className="eyebrow">1</p><h2>Ask Claude for books</h2></div>
       {aiReady() ? (
         <ActionForm action={suggestDrafts} label="Suggest and add drafts" busy="Suggesting and looking up… this can take two minutes">
           <label className="field">What kind of books? Name a theme, a language, a class or a mood
@@ -32,8 +32,8 @@ export default async function ImportBooks() {
       ) : <p className="muted" style={{ margin: 0 }}>Set ANTHROPIC_API_KEY in Vercel to use this.</p>}
     </section>
 
-    <section className="stack" style={{ gap: 12 }}>
-      <h2 style={{ fontSize: 24 }}>By title and author</h2>
+    <section className="card">
+      <div><p className="eyebrow">2</p><h2>By title and author</h2></div>
       <ActionForm action={importTitles} label="Look up and add drafts" busy="Looking up… this can take a minute">
         <label className="field">One book per line: title, a dash, then the author. Add a language after another dash to look for that edition
           <textarea className="input" name="titles" rows={8} required placeholder={'Raag Darbari — Shrilal Shukla\nShyamchi Aai — Sane Guruji — Marathi\nThe Shadow Lines — Amitav Ghosh'} />
@@ -42,8 +42,8 @@ export default async function ImportBooks() {
       </ActionForm>
     </section>
 
-    <section className="stack" style={{ gap: 12 }}>
-      <h2 style={{ fontSize: 24 }}>By ISBN</h2>
+    <section className="card">
+      <div><p className="eyebrow">3</p><h2>By ISBN</h2></div>
       <ActionForm action={importIsbns} label="Look up and add drafts" busy="Looking up… this can take a minute">
         <label className="field">ISBNs, one per line, up to 100 (a column copied from a spreadsheet works too)
           <textarea className="input" name="isbns" rows={8} required placeholder={'9780143031031\n978-81-291-1530-0'} style={{ fontFamily: 'monospace' }} />
@@ -53,6 +53,6 @@ export default async function ImportBooks() {
     </section>
 
     <p className="muted" style={{ margin: 0 }}>Every Monday morning, Claude also adds about a dozen drafts on a theme of the week and emails you to review them.</p>
-    <p style={{ margin: 0 }}><Link href="/admin/books">See drafts to publish</Link></p>
+    <p style={{ margin: 0 }}><Link href="/admin/books">See drafts to publish</Link>. Check each draft’s cover there before publishing.</p>
   </>);
 }
