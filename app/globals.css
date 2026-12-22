@@ -256,3 +256,8 @@ footer.site a { color: #fff; }
 @media (max-width: 560px) { .statgrid, .statgrid.three, .twocol { grid-template-columns: 1fr; } }
 .deletebox.compact summary { font-size: 13px; }
 .deletebox.compact[open] { padding-top: 6px; }
+.importgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.importgrid .card:nth-child(1) { border-top: 4px solid var(--blue-500); }
+.importgrid .card:nth-child(2) { border-top: 4px solid var(--orange-500); }
+.importgrid .card:nth-child(3) { border-top: 4px solid var(--green-500); }
+@media (max-width: 1000px) { .importgrid { grid-template-columns: 1fr; } }

@@ -13,9 +13,10 @@ export default async function ImportBooks() {
   await requireAdmin();
   return (<>
     <AdminHead kicker="Add many books at once" title="Import books" />
-    <p className="lead" style={{ margin: 0 }}>Three ways to add many books at once. Each book is looked up in Open Library and Google Books, Claude drafts its genre,
+    <p className="lead" style={{ margin: 0, maxWidth: 760 }}>Three ways to add many books at once. Each book is looked up in Open Library and Google Books, Claude drafts its genre,
       moods and summary, and it is saved as a draft. Drafts stay off the site until you check and publish them.</p>
 
+    <div className="importgrid">
     <section className="card">
       <div><p className="eyebrow">1</p><h2>Ask Claude for books</h2></div>
       {aiReady() ? (
@@ -51,6 +52,7 @@ export default async function ImportBooks() {
         <FilePicker target="isbns" />
       </ActionForm>
     </section>
+    </div>
 
     <p className="muted" style={{ margin: 0 }}>Every Monday morning, Claude also adds about a dozen drafts on a theme of the week and emails you to review them.</p>
     <p style={{ margin: 0 }}><Link href="/admin/books">See drafts to publish</Link>. Check each draft’s cover there before publishing.</p>

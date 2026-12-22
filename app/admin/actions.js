@@ -9,7 +9,7 @@ import { BOT_ERROR, isBot } from '@/lib/bots';
 import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDraft, getDrafts, getIssues, remove, update } from '@/lib/catalogue';
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
 import { draftsFromTheme, draftsFromTitles, findAndSuggest, isComplete, isbn13, parseTitles } from '@/lib/import';
-import { coverStatus } from '@/lib/covers';
+import { CHECK_BATCH, coverStatus } from '@/lib/covers';
 import { findEditions, lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
 import { aiReady, checkCover } from '@/lib/suggest';
 import { sendPreview } from '@/lib/newsletter';
@@ -170,8 +170,6 @@ export async function findCovers() {
   return { ok: lines.join('\n') };
 }
 
-const CHECK_MAX = 40;
-
 // Asks Claude to look at the covers of drafts and books not checked yet, a batch at a time,
 // and keeps each answer with the picture it was about.
 export async function checkCovers() {
@@ -180,7 +178,7 @@ export async function checkCovers() {
   const [{ books }, drafts] = await Promise.all([getCatalogue(), getDrafts()]);
   const todo = [...drafts.map((d) => ['drafts', d.isbn, d]), ...books.map((b) => ['books', b.slug, b])].filter(([, , b]) => coverStatus(b) === 'unchecked');
   if (!todo.length) return { ok: 'Every cover has been checked.' };
-  const batch = todo.slice(0, CHECK_MAX);
+  const batch = todo.slice(0, CHECK_BATCH);
   const results = await mapLimit(batch, 4, async ([name, id, b]) => {
     const r = await checkCover(b);
     if (!r) return null;
