@@ -1,35 +1,65 @@
 import Link from 'next/link';
-import { coverColor } from '@/lib/data';
+import { coverStyle } from '@/lib/data';
 
-// The book's cover picture when it has one, otherwise a coloured block with the title.
-export function Cover({ book, height = 220 }) {
+// The book's cover picture when it has one, otherwise a block in a brand colour with the title.
+// Without a height it takes the 2:3 shape of a book.
+export function Cover({ book, height, big = false }) {
+  const size = height ? { height } : { aspectRatio: '2 / 3' };
   return (
-    <Link href={`/book/${book.slug}`} className={book.cover ? 'cover photo' : 'cover'} style={{ background: coverColor(book), height }} aria-label={`${book.title} by ${book.author}`}>
+    <Link href={`/book/${book.slug}`} className={`${book.cover ? 'cover photo' : 'cover'}${big ? ' big' : ''}`} style={{ ...coverStyle(book), ...size }} aria-label={`${book.title} by ${book.author}`}>
       {book.cover ? <img src={book.cover} alt="" loading="lazy" decoding="async" /> : <><span>{book.title}</span><small>{book.author}</small></>}
     </Link>
   );
 }
 
-export function BuyButtons({ book }) {
+export function BuyButtons({ book, big = false }) {
+  const size = big ? 'btn' : 'btn btn-sm';
   return (
-    <div className="row" style={{ gap: 8 }}>
-      <a href={`/go/${book.slug}/amazon`} rel="sponsored nofollow" className="btn btn-dark btn-sm" style={{ flex: '1 1 110px' }}>Buy on Amazon</a>
-      <a href={`/go/${book.slug}/flipkart`} rel="sponsored nofollow" className="btn btn-line btn-sm" style={{ flex: '1 1 110px' }}>Flipkart</a>
+    <div className="row" style={{ gap: big ? 12 : 8 }}>
+      <a href={`/go/${book.slug}/amazon`} rel="sponsored nofollow" className={`${size} ${big ? 'btn-primary' : 'btn-dark'}`} style={{ flex: '1 1 110px' }}>{big ? 'Buy on Amazon.in' : 'Amazon'}</a>
+      <a href={`/go/${book.slug}/flipkart`} rel="sponsored nofollow" className={`${size} btn-line`} style={{ flex: '1 1 110px' }}>{big ? 'Buy on Flipkart' : 'Flipkart'}</a>
     </div>
   );
 }
 
+// A book in a grid: cover, title, author, its one-line summary (or a reason) and buy links.
 export function BookCard({ book, reason }) {
+  const line = reason || book.summary;
   return (
-    <article className="card">
+    <article className="bookcard">
       <Cover book={book} />
-      <div>
-        <h3 style={{ fontSize: 20 }}><Link href={`/book/${book.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>{book.title}</Link></h3>
+      <div className="stack" style={{ gap: 0 }}>
+        <Link href={`/book/${book.slug}`} className="booktitle">{book.title}</Link>
         <span className="muted" style={{ fontSize: 14 }}>{book.author}</span>
       </div>
-      {reason && <p className="reason">{reason}</p>}
+      {line && <p className={reason ? 'reason' : 'blurb'}>{line}</p>}
       <BuyButtons book={book} />
     </article>
+  );
+}
+
+// A row of books that scrolls sideways, with a heading and a link to the whole shelf.
+export function Shelf({ kicker, title, href, books, notes = {} }) {
+  if (!books.length) return null;
+  return (
+    <section className="wrap shelfblock">
+      <div className="shelfhead">
+        <div className="stack" style={{ gap: 4 }}>
+          {kicker && <span className="eyebrow blue">{kicker}</span>}
+          <h2>{title}</h2>
+        </div>
+        {href && <Link href={href} className="more">See the whole shelf →</Link>}
+      </div>
+      <ul className="shelfrow">
+        {books.map((b) => (
+          <li key={b.slug}>
+            <Cover book={b} height={244} />
+            <Link href={`/book/${b.slug}`} className="booktitle">{b.title}</Link>
+            <span className="muted" style={{ fontSize: 14 }}>{notes[b.slug] || b.author}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -57,7 +87,7 @@ export function ListCard({ list, i = 0 }) {
 
 export function BookGrid({ books }) {
   if (!books.length) return <p className="muted">No books match yet. Try another filter.</p>;
-  return <div className="grid">{books.map((b) => <BookCard key={b.slug} book={b} />)}</div>;
+  return <div className="bookgrid">{books.map((b) => <BookCard key={b.slug} book={b} />)}</div>;
 }
 
 export function listBooks(list, books) {

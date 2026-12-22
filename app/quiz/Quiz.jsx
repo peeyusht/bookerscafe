@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { coverColor } from '@/lib/data';
+import { coverStyle } from '@/lib/data';
 
 function Chip({ on, onClick, children }) {
   return <button type="button" aria-pressed={on} onClick={onClick} className={`chip${on ? ' on' : ''}`}>{children}</button>;
@@ -56,7 +56,7 @@ export default function Quiz({ books, moods, languages, genres }) {
         {results.length === 0 ? <p className="muted">No matches yet. Go back and try another mood or language.</p> : (
           <div className="grid">{results.map(({ b, why }) => (
             <article key={b.slug} className="card">
-              <Link href={`/book/${b.slug}`} className={b.cover ? 'cover photo' : 'cover'} style={{ background: coverColor(b), height: 180 }} aria-label={`${b.title} by ${b.author}`}>{b.cover ? <img src={b.cover} alt="" loading="lazy" /> : <><span>{b.title}</span><small>{b.author}</small></>}</Link>
+              <Link href={`/book/${b.slug}`} className={b.cover ? 'cover photo' : 'cover'} style={{ ...coverStyle(b), height: 180 }} aria-label={`${b.title} by ${b.author}`}>{b.cover ? <img src={b.cover} alt="" loading="lazy" /> : <><span>{b.title}</span><small>{b.author}</small></>}</Link>
               <p className="reason">{why}</p>
               <div className="row" style={{ gap: 8 }}>
                 <a href={`/go/${b.slug}/amazon`} rel="sponsored nofollow" className="btn btn-dark btn-sm" style={{ flex: '1 1 110px' }}>Buy on Amazon</a>

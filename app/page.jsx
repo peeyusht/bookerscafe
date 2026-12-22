@@ -1,95 +1,121 @@
 import Link from 'next/link';
 import { getCatalogue } from '@/lib/catalogue';
-import { classes } from '@/lib/data';
-import { BookCard, ListCard, NewsletterSoon } from '@/components/ui';
+import { classes, hasBooks } from '@/lib/data';
+import { NewsletterSoon, Shelf } from '@/components/ui';
 import { NewsletterForm } from '@/components/forms';
 import { newsletterReady } from '@/lib/subscribers';
 
+// A friendlier heading for each genre's shelf; a genre added later falls back to its own name.
+const SHELF_TITLES = {
+  classics: 'Indian classics to start with',
+  mythology: 'Epics, retold',
+  thriller: 'Thrillers and mysteries',
+  'literary-fiction': 'Modern Indian fiction',
+  'non-fiction': 'Big ideas, true stories',
+  science: 'Science, beyond the textbook',
+};
+const SPINE_HEIGHTS = [86, 100, 78, 92, 70, 96, 84, 100, 74, 90, 98, 80, 94, 76];
+const SPINE_COLOURS = [['var(--green-500)', 'var(--ink)'], ['var(--orange-500)', 'var(--ink)'], ['var(--blue-600)', '#fff']];
+const englishName = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch { return ''; } };
+
 export default async function Home() {
-  const { books, lists, moods, languages } = await getCatalogue();
-  const getBook = (slug) => books.find((b) => b.slug === slug);
-  const hero = ['the-god-of-small-things', 'godaan', 'train-to-pakistan'].map(getBook).filter(Boolean);
-  const picks = [
-    ['sacred-games', 'Same sharp look at power and class, on a bigger Mumbai canvas.'],
-    ['serious-men', 'Dark, funny satire of a man gaming a rigged system.'],
-    ['the-god-of-small-things', 'Another Booker winner about family, caste and a changing India.'],
-  ].filter(([slug]) => getBook(slug));
+  const { books, moods, languages, genres } = await getCatalogue();
+  // Books come oldest first, so the newest are at the end.
+  const newest = books.slice(-10).reverse();
+  // Every genre with enough books gets a shelf, the biggest first: shelves grow as books are added.
+  const shelves = genres
+    .map((g) => ({ g, list: books.filter((b) => b.genre === g.slug) }))
+    .filter((x) => x.list.length >= 3)
+    .sort((a, b) => b.list.length - a.list.length)
+    .slice(0, 4);
+  // The hero's shelf: 14 books spread across the catalogue.
+  const step = Math.max(1, Math.floor(books.length / 14));
+  const spines = books.filter((_, i) => i % step === 0).slice(0, 14);
+  const langs = languages.filter((l) => hasBooks(books, 'language', l.slug));
+
   return (
     <>
-      <section className="wrap hero">
-        <div className="stack" style={{ flex: '999 1 520px', minWidth: 0, gap: 24 }}>
-          <p className="eyebrow">Curated reading for India</p>
-          <h1>Find your next book. By taste, by class, in your language.</h1>
-          <p className="lead">Hand-picked lists and a 2-minute taste quiz. Indian authors, regional languages and reading for every class, with buy links to Amazon and Flipkart.</p>
-          <form action="/discover" className="row" role="search">
-            <label htmlFor="q" className="sr">Search books</label>
-            <input id="q" name="q" type="search" className="input" placeholder="Search a title, author or mood" />
-            <button className="btn btn-primary">Search</button>
-          </form>
-          <Link href="/quiz" className="btn btn-accent" style={{ alignSelf: 'flex-start' }}>Take the taste quiz →</Link>
-        </div>
-        <div className="stackcovers" aria-hidden="true">
-          {hero.map((b, i) => (
-            <div key={b.slug} className="cover" style={{ background: ['var(--green-500)', 'var(--orange-500)', 'var(--blue-500)'][i], color: i === 2 ? '#fff' : '#1B1B1B', left: `${8 + i * 24}%`, top: [50, 10, 80][i], transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
-              <span>{b.title}</span><small>{b.author}</small>
+      <section className="homehero">
+        <div className="wrap">
+          <div className="copy">
+            <p className="eyebrow">{books.length} books, hand-picked for Indian readers</p>
+            <h1>Find your next book. By taste, by class, in your language.</h1>
+            <p className="lead">Indian classics, modern fiction, mythology and big ideas, in {langs.length} languages. Every book comes with a short note on why to read it.</p>
+            <div className="row">
+              <Link href="/discover" className="btn btn-primary">Browse all {books.length} books</Link>
+              <Link href="/quiz" className="btn btn-accent">Take the 2-minute taste quiz</Link>
             </div>
-          ))}
+            <div className="chips">
+              <span className="muted" style={{ fontSize: 14, marginRight: 4 }}>In the mood for</span>
+              {moods.map((m) => <Link key={m.slug} href={`/mood/${m.slug}`} className="chip sm">{m.name}</Link>)}
+            </div>
+          </div>
+          <div className="spines">
+            <ul>
+              {spines.map((b, i) => {
+                const [bg, fg] = SPINE_COLOURS[i % 3];
+                return <li key={b.slug} style={{ height: `${SPINE_HEIGHTS[i % SPINE_HEIGHTS.length]}%`, background: bg, color: fg }}><Link href={`/book/${b.slug}`} tabIndex={-1}>{b.title}</Link></li>;
+              })}
+            </ul>
+            <div className="plank" aria-hidden="true" />
+          </div>
         </div>
       </section>
 
-      <section className="band">
-        <div className="wrap stack" style={{ padding: '48px 24px' }}>
-          <h2 style={{ fontSize: 28 }}>Browse by mood</h2>
-          <div className="row">{moods.map((m) => <Link key={m.slug} href={`/mood/${m.slug}`} className="chip">{m.name}</Link>)}</div>
-          <h2 style={{ fontSize: 28, marginTop: 12 }}>Read in your language</h2>
-          <div className="row">{languages.map((l) => <Link key={l.slug} href={`/language/${l.slug}`} className="chip on">{l.name}</Link>)}</div>
-        </div>
-      </section>
+      {langs.length > 1 && (
+        <section className="wrap stack" style={{ paddingTop: 56, gap: 20 }}>
+          <h2 style={{ fontSize: 32 }}>Read in your language</h2>
+          <div className="langtiles">
+            {langs.map((l) => (
+              <Link key={l.slug} href={`/language/${l.slug}`} lang={l.code}>
+                <b>{l.name}</b>
+                <span lang="en">{englishName(l.code)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="wrap section stack" style={{ gap: 32 }}>
-        <div className="row between"><h2 style={{ fontSize: 40 }}>Lists worth reading</h2><Link href="/lists" style={{ fontWeight: 600 }}>See all lists →</Link></div>
-        <div className="grid">{lists.map((l, i) => <ListCard key={l.slug} list={l} i={i} />)}</div>
-      </section>
+      <Shelf kicker="Just added" title="New on the shelf" href="/discover?sort=new" books={newest} />
+      {shelves.map(({ g, list }) => (
+        <Shelf key={g.slug} kicker={g.name} title={SHELF_TITLES[g.slug] || g.name} href={`/genre/${g.slug}`} books={list.slice(0, 10)} />
+      ))}
 
-      <section className="dark">
+      <section className="dark" style={{ marginTop: 64 }}>
         <div className="wrap section" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
-          <div className="stack" style={{ flex: '1 1 380px' }}>
-            <h2 style={{ fontSize: 40 }}>Tell us three books you loved. We’ll find more.</h2>
-            <p style={{ fontSize: 18, margin: 0 }}>A few quick questions about mood and language. Every pick comes with a one-line reason.</p>
+          <div className="stack" style={{ flex: '1 1 420px', gap: 16 }}>
+            <p className="eyebrow">Taste quiz</p>
+            <h2 style={{ fontSize: 44, lineHeight: 1.05 }}>Tell us three books you loved. We’ll find more.</h2>
+            <p style={{ fontSize: 19, margin: 0 }}>A few quick questions about mood and language. Every pick comes with a reason.</p>
             <Link href="/quiz" className="btn btn-accent" style={{ alignSelf: 'flex-start' }}>Start the quiz</Link>
           </div>
-          <ol className="steps" style={{ flex: '1 1 380px' }}>
-            <li><b>1</b>Pick three books you loved</li>
-            <li><b>2</b>Choose your mood and language</li>
-            <li><b>3</b>Get picks, each with a reason and buy links</li>
+          <ol className="steps" style={{ flex: '1 1 420px' }}>
+            <li><b style={{ color: 'var(--green-300)' }}>1</b>Pick three books you loved</li>
+            <li><b>2</b>Choose a mood and a language</li>
+            <li><b style={{ color: '#fff' }}>3</b>Get picks, each with a reason and buy links</li>
           </ol>
         </div>
       </section>
 
-      {picks.length > 0 && <section className="wrap section stack" style={{ gap: 32 }}>
-        <h2 style={{ fontSize: 40 }}>Because you liked <em>The White Tiger</em></h2>
-        <div className="grid">{picks.map(([s, r]) => <BookCard key={s} book={getBook(s)} reason={r} />)}</div>
-      </section>}
-
-      <section className="band">
-        <div className="wrap section" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
-          <div className="stack" style={{ flex: '1 1 420px', gap: 16 }}>
-            <p className="eyebrow">For students and parents</p>
-            <h2 style={{ fontSize: 40 }}>Reading lists for every class</h2>
-            <p className="lead">Books that go beyond the textbook, picked by subject. Set up by a parent, with no tracking of children.</p>
-            <a href="https://betazai.com" style={{ fontWeight: 600 }}>Practise these topics on Betazai →</a>
-          </div>
-          <div className="classgrid" style={{ flex: '1 1 420px' }}>
-            {classes.map((c) => <Link key={c} href={`/students/class-${c}`}>Class {c}</Link>)}
-            <Link href="/students" className="on">All</Link>
-          </div>
+      <section className="wrap section" style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
+        <div className="stack" style={{ flex: '1 1 420px', gap: 14 }}>
+          <p className="eyebrow">For students and parents</p>
+          <h2 style={{ fontSize: 44, lineHeight: 1.05 }}>Reading lists for every class</h2>
+          <p className="lead">Books that go beyond the textbook, picked by subject. No accounts, no tracking of children.</p>
+          <a href="https://betazai.com" style={{ fontWeight: 700 }}>Practise these topics on Betazai →</a>
+        </div>
+        <div className="classgrid" style={{ flex: '1 1 420px' }}>
+          {classes.map((c) => <Link key={c} href={`/students/class-${c}`}>Class {c}</Link>)}
+          <Link href="/students" className="on">All</Link>
         </div>
       </section>
 
-      <section className="wrap section stack" style={{ alignItems: 'center', textAlign: 'center' }}>
-        <h2 style={{ fontSize: 40 }}>Five books, every Friday</h2>
-        <p className="lead">One theme, five picks and one Indian author to discover. Free, and easy to unsubscribe.</p>
-        {newsletterReady() ? <NewsletterForm compact /> : <NewsletterSoon />}
+      <section style={{ background: 'var(--orange-050)' }}>
+        <div className="wrap section stack" style={{ alignItems: 'center', textAlign: 'center', maxWidth: 760, gap: 16 }}>
+          <h2 style={{ fontSize: 44, lineHeight: 1.05 }}>Five books, every Friday</h2>
+          <p className="lead">One theme, five picks and one Indian author to discover. Free, and easy to unsubscribe.</p>
+          {newsletterReady() ? <NewsletterForm compact /> : <NewsletterSoon />}
+        </div>
       </section>
     </>
   );
