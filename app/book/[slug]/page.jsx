@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCatalogue } from '@/lib/catalogue';
 import { similarBooks, nameOf, authorSlug } from '@/lib/data';
-import { BookCard, BuyButtons, Cover, ListCard } from '@/components/ui';
+import { BuyButtons, Cover, ListCard, Shelf } from '@/components/ui';
 
 export async function generateStaticParams() { return (await getCatalogue()).books.map((b) => ({ slug: b.slug })); }
 
@@ -21,6 +21,7 @@ export default async function BookPage({ params }) {
   const book = books.find((b) => b.slug === slug);
   if (!book) notFound();
   const inLists = lists.filter((l) => l.items.some(([s]) => s === book.slug));
+  const byAuthor = books.filter((b) => b.author === book.author && b.slug !== book.slug);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Book',
@@ -35,32 +36,41 @@ export default async function BookPage({ params }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <section className="wrap section booklayout">
-        <div style={{ flex: '0 1 280px', minWidth: 220 }}><Cover book={book} height={400} /></div>
-        <div className="stack" style={{ flex: '1 1 420px' }}>
-          <p className="eyebrow"><Link href={`/genre/${book.genre}`}>{nameOf(genres, book.genre)}</Link></p>
-          <h1 style={{ fontSize: 'clamp(34px, 5vw, 48px)' }}>{book.title}</h1>
-          <p style={{ margin: 0, fontSize: 18 }}>by <Link href={`/author/${authorSlug(book.author)}`}>{book.author}</Link></p>
-          <p className="lead">{book.summary}</p>
-          <div className="row" style={{ gap: 8 }}>
-            {book.moods.map((m) => <Link key={m} href={`/mood/${m}`} className="chip" style={{ fontSize: 14, padding: '7px 12px' }}>{nameOf(moods, m)}</Link>)}
-            <Link href={`/language/${book.language}`} className="chip on" style={{ fontSize: 14, padding: '7px 12px' }}>{nameOf(languages, book.language)}</Link>
+      <nav aria-label="Breadcrumb" className="wrap crumbs">
+        <Link href="/">Home</Link> / <Link href={`/genre/${book.genre}`}>{nameOf(genres, book.genre)}</Link> / <span>{book.title}</span>
+      </nav>
+      <section className="wrap bookhero">
+        <div style={{ flex: '0 1 340px', minWidth: 220 }}><Cover book={book} big /></div>
+        <div className="stack" style={{ flex: '1 1 480px', minWidth: 0, gap: 22 }}>
+          <div className="stack" style={{ gap: 8 }}>
+            <p className="eyebrow"><Link href={`/genre/${book.genre}`} style={{ color: 'inherit' }}>{nameOf(genres, book.genre)}</Link> · <Link href={`/language/${book.language}`} style={{ color: 'inherit' }}>{nameOf(languages, book.language)}</Link></p>
+            <h1 style={{ fontSize: 'clamp(38px, 5vw, 56px)', lineHeight: 1 }}>{book.title}</h1>
+            <p style={{ margin: 0, fontSize: 19 }}>by <Link href={`/author/${authorSlug(book.author)}`} style={{ fontWeight: 700 }}>{book.author}</Link></p>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>ISBN {book.isbn}</p>
-          <div style={{ maxWidth: 420 }}><BuyButtons book={book} /></div>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>We may earn a commission from these links. <Link href="/affiliate-disclosure">How this works</Link></p>
+          {book.summary && <p style={{ margin: 0, fontSize: 19, lineHeight: 1.55 }}>{book.summary}</p>}
+          <div className="chips">
+            {book.moods.map((m) => <Link key={m} href={`/mood/${m}`} className="chip sm tint">{nameOf(moods, m)}</Link>)}
+          </div>
+          <div className="buybox">
+            <BuyButtons book={book} big />
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>Affiliate links: we earn a small commission if you buy, at no extra cost to you. <Link href="/affiliate-disclosure">How this works</Link></p>
+          </div>
+          <dl className="facts">
+            <div><dt>Language</dt><dd>{nameOf(languages, book.language)}</dd></div>
+            <div><dt>Kind of book</dt><dd>{nameOf(genres, book.genre)}</dd></div>
+            {book.isbn && <div><dt>ISBN</dt><dd>{book.isbn}</dd></div>}
+          </dl>
         </div>
       </section>
-      <section className="band"><div className="wrap section stack" style={{ gap: 28 }}>
-        <h2 style={{ fontSize: 32 }}>More like this</h2>
-        <div className="grid">{similarBooks(book, books).map((b) => <BookCard key={b.slug} book={b} />)}</div>
-      </div></section>
+      <Shelf title={`If you liked ${book.title}`} books={similarBooks(book, books, 10)} />
+      <Shelf title={`More by ${book.author}`} href={`/author/${authorSlug(book.author)}`} books={byAuthor} />
       {inLists.length > 0 && (
-        <section className="wrap section stack" style={{ gap: 28 }}>
+        <section className="wrap section stack" style={{ gap: 20 }}>
           <h2 style={{ fontSize: 32 }}>Appears in these lists</h2>
           <div className="grid">{inLists.map((l, i) => <ListCard key={l.slug} list={l} i={i} />)}</div>
         </section>
       )}
+      <div style={{ height: 56 }} />
     </>
   );
 }
