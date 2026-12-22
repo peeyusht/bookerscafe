@@ -26,7 +26,7 @@ export default async function EditIssue({ params }) {
   if (number !== 'new' && !issue) notFound();
   const sent = issue ? await countSent(issue.number) : 0;
   return (<>
-    <AdminHead title={issue ? `Issue ${issue.number}` : 'Write an issue'} />
+    <AdminHead kicker="Newsletter" title={issue ? `Issue ${issue.number}: ${issue.title}` : 'Write an issue'} />
     {sent > 0 && <p className="notice" style={{ margin: 0 }}>This issue has already gone to readers. Changes only affect anyone it is sent to from now on.</p>}
     {issue && (
       <div className="row" style={{ alignItems: 'flex-start' }}>
