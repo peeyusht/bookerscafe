@@ -2,23 +2,17 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
 import { getCatalogue, getDrafts, getIssues } from '@/lib/catalogue';
 import { coverStatus } from '@/lib/covers';
-import { themeOfWeek } from '@/lib/import';
+import { addedThisWeek, nextRun } from '@/lib/engine-core';
+import { getEngineSettings, getRuns } from '@/lib/engine';
 import { issueDate, nextIssue } from '@/lib/newsletter';
 import { countConfirmed } from '@/lib/subscribers';
 import { Thumb } from '@/components/admin-ui';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// The Monday the weekly top-up runs next (it runs early on Monday morning, India time).
-function nextMonday(now = new Date()) {
-  const d = new Date(now);
-  d.setUTCDate(d.getUTCDate() + (((8 - d.getUTCDay()) % 7) || 7));
-  return d;
-}
-
 export default async function Admin() {
   await requireAdmin();
-  const [{ books, lists }, issues, next, readers, drafts] = await Promise.all([getCatalogue(), getIssues(), nextIssue(), countConfirmed(), getDrafts()]);
+  const [{ books, lists }, issues, next, readers, drafts, engine, runs] = await Promise.all([getCatalogue(), getIssues(), nextIssue(), countConfirmed(), getDrafts(), getEngineSettings(), getRuns(20)]);
   const count = (items, s) => items.filter((b) => coverStatus(b) === s).length;
   const flagged = count(books, 'flagged') + count(drafts, 'flagged');
   const unchecked = count(books, 'unchecked') + count(drafts, 'unchecked');
@@ -38,7 +32,8 @@ export default async function Admin() {
     ['ok', next ? `Newsletter issue ${next.number}` : 'Newsletter', next ? `Ready for ${issueDate(next)}.` : 'No issue is ready for this Friday.', '/admin/issues', next ? 'Open it' : 'Write one'],
   ].filter(Boolean);
   const newest = books.slice(-5).reverse();
-  const monday = nextMonday();
+  const now = new Date();
+  const run = nextRun(now);
   return (<>
     <div className="adminhead">
       <div>
@@ -81,11 +76,11 @@ export default async function Admin() {
     </div>
     <section className="card dark topupband">
       <div style={{ flex: '1 1 420px' }}>
-        <p className="eyebrow">Weekly top-up</p>
-        <h2>{monday.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}: about 12 drafts on “{themeOfWeek(monday)}”</h2>
-        <p style={{ margin: '6px 0 0' }}>Every Monday Claude suggests books on a theme, finds them in Open Library and Google Books, and emails you when the drafts are ready to check.</p>
+        <p className="eyebrow">Book engine</p>
+        <h2>{engine.perWeek ? `${addedThisWeek(runs, now)} of ${engine.perWeek} books added this week` : 'The engine is paused'}</h2>
+        <p style={{ margin: '6px 0 0' }}>{engine.perWeek && run ? `Next run ${run.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}, 8 am. ` : ''}It takes books from your wishlist and Claude’s ideas, checks each one for duplicates, details and cover, and {engine.autoPublish ? 'publishes the ones that pass' : 'leaves them in drafts for you'}.</p>
       </div>
-      <Link href="/admin/books/import" className="btn btn-accent">Import on another theme</Link>
+      <Link href="/admin/engine" className="btn btn-accent">Open the engine</Link>
     </section>
   </>);
 }

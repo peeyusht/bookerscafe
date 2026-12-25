@@ -50,6 +50,7 @@ export default async function Books({ searchParams }) {
                   <Link href={`/admin/books/new?draft=${d.isbn}`} className="draftname">{d.title || `ISBN ${d.isbn}`}</Link>
                   {d.found && <CoverTag book={d} />}
                   {!done && d.found && <span className="tag warn">Open it to finish</span>}
+                  {d.engine?.reason && <span className="tag plain">Engine: {d.engine.reason}</span>}
                 </div>
                 <span className="muted small">{d.found ? `${d.author || 'Author unknown'} · ${d.genre ? nameOf(genres, d.genre) : 'no genre'} · ${d.language ? nameOf(languages, d.language) : 'language not in Categories'} · ${(d.moods ?? []).map((m) => nameOf(moods, m)).join(', ') || 'no moods'} · ISBN ${d.isbn}` : `Not found: type the details yourself · ISBN ${d.isbn}`}</span>
                 {d.summary && <p style={{ margin: 0, fontSize: 15 }}>{d.summary}</p>}

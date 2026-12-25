@@ -1,7 +1,6 @@
 'use server';
 import { randomUUID } from 'node:crypto';
-import { del, put } from '@vercel/blob';
-import { updateTag } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { adminReady, endSession, requireAdmin, sendLoginLink, signInWith } from '@/lib/admin';
@@ -10,8 +9,11 @@ import { CATALOGUE_TAG, addDrafts, create, getCatalogue, getDraft, getDrafts, ge
 import { COLORS, authorSlug, authorsOf, classes, inTag, slugify } from '@/lib/data';
 import { draftsFromTheme, draftsFromTitles, findAndSuggest, isComplete, isbn13, parseTitles } from '@/lib/import';
 import { CHECK_BATCH, coverStatus } from '@/lib/covers';
-import { findEditions, lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
+import { lookupIsbn, mapLimit, sameBook } from '@/lib/lookup';
 import { aiReady, checkCover } from '@/lib/suggest';
+import { COVER, OURS, dropCover, findOtherCovers, imageKind, keepCover, storeImage } from '@/lib/cover-store';
+import { RESERVED, publishBook } from '@/lib/publish';
+import { addToWishlist, describeRun, engineReady, getWishlist, rememberRemoved, removeFromWishlist, runBookEngine, saveEngineSettings, undoRun } from '@/lib/engine';
 import { sendPreview } from '@/lib/newsletter';
 import { countSent } from '@/lib/subscribers';
 
@@ -40,7 +42,6 @@ export async function signOut() {
 }
 
 // These addresses are admin pages, so no book can use them.
-const RESERVED = ['new', 'import'];
 
 // Called by the Look up button with the typed ISBN, and the book's address when editing one.
 // Fills the form; saves nothing.
@@ -58,37 +59,6 @@ export async function lookupBook(raw, editing = '') {
 }
 
 const IMPORT_MAX = 100;
-
-// Covers come from Open Library, Google Books or our own Blob store, and nowhere else.
-const COVER = /^https:\/\/(covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg|books\.google\.com\/books\/content\?[\w=&-]+|[a-z0-9]+\.public\.blob\.vercel-storage\.com\/(dev\/)?covers\/[\w-]+\.(jpg|png|webp))$/;
-const OURS = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
-const dropCover = (url) => (OURS.test(url ?? '') ? del(url).catch((err) => console.error('Cover delete failed:', err.name)) : null);
-
-// Pictures are checked by their first bytes, not their name, and kept in our Blob store.
-const IMAGE = [['jpg', 'image/jpeg', [0xff, 0xd8, 0xff]], ['png', 'image/png', [0x89, 0x50, 0x4e, 0x47]], ['webp', 'image/webp', [0x52, 0x49, 0x46, 0x46]]];
-const imageKind = (bytes) => {
-  const kind = IMAGE.find(([, , magic]) => magic.every((b, i) => bytes[i] === b));
-  return kind && (kind[0] !== 'webp' || String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') ? kind : null;
-};
-async function storeImage(bytes, [ext, type]) {
-  const folder = process.env.VERCEL_ENV === 'production' ? 'covers' : 'dev/covers';
-  return (await put(`${folder}/${randomUUID()}.${ext}`, Buffer.from(bytes), { access: 'public', contentType: type, addRandomSuffix: false, cacheControlMaxAge: 31536000 })).url;
-}
-
-// Open Library serves covers slowly from archive.org, so a found cover is copied to our store on saving.
-// If that fails, the book keeps the outside address and the page still works.
-async function keepCover(url) {
-  if (!url || OURS.test(url)) return url;
-  try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Bookerscafe/1.0 (+https://www.bookerscafe.com)' }, signal: AbortSignal.timeout(25000) });
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    const kind = res.ok && bytes.length > 1000 && bytes.length < 3_000_000 && imageKind(bytes);
-    return kind ? await storeImage(bytes, kind) : url;
-  } catch (err) {
-    console.error('Cover copy failed:', err.name);
-    return url;
-  }
-}
 
 // The browser shrinks the photo before sending it, so it arrives small.
 export async function uploadCover(f) {
@@ -204,18 +174,10 @@ export async function otherCovers(raw) {
   if (!title || !author) return { error: 'Please fill in the title and author first.' };
   const { languages } = await getCatalogue();
   const code = languages.find((l) => l.slug === raw?.language)?.code || 'en';
-  let eds;
-  try { eds = await findEditions(title, author, code); } catch { return { error: 'The book databases could not be reached. Please try again in a minute.' }; }
-  const tries = eds.filter((e) => e.cover && e.isbn !== isbn13(String(raw?.isbn ?? ''))).slice(0, 8);
-  const found = await mapLimit(tries, 3, (e) => lookupIsbn(e.isbn));
-  const seen = new Set([String(raw?.cover ?? '')]);
-  const covers = [];
-  tries.forEach((e, i) => {
-    const url = found[i].value?.cover;
-    if (url && COVER.test(url) && !seen.has(url)) { seen.add(url); covers.push({ isbn: e.isbn, url }); }
-  });
+  let covers;
+  try { covers = await findOtherCovers({ title, author, code, isbn: raw?.isbn, cover: raw?.cover }); } catch { return { error: 'The book databases could not be reached. Please try again in a minute.' }; }
   if (!covers.length) return { error: 'No other edition with a cover was found. You can upload a photo instead.' };
-  return { covers: covers.slice(0, 6) };
+  return { covers };
 }
 
 // One line per book for the messages below: "Godaan (Premchand)".
@@ -273,19 +235,9 @@ export async function publishDrafts(f) {
   if (!chosen.length) return { error: 'Please tick at least one draft.' };
   const ready = chosen.filter((d) => isComplete(d, cat) && authorSlug(d.author));
   const results = await mapLimit(ready, 3, async (d) => {
-    const i = ready.indexOf(d);
-    const slug = slugify(d.title);
-    if (!slug || RESERVED.includes(slug)) return 'slug';
-    const cover = d.cover && COVER.test(d.cover) ? await keepCover(d.cover) : '';
-    const book = { title: d.title, author: d.author, isbn: d.isbn, language: d.language, genre: d.genre, moods: d.moods, summary: d.summary.slice(0, 600), cover };
-    if (cover && d.coverCheck?.cover === d.cover) book.coverCheck = { ...d.coverCheck, cover }; // the same picture, copied
-    try { await create('books', slug, { slug, ...book, color: COLORS[(cat.books.length + i) % COLORS.length] }); } catch (err) {
-      await dropCover(cover !== d.cover ? cover : '');
-      if (taken(err)) return 'slug';
-      throw err;
-    }
-    await remove('drafts', d.isbn);
-    return 'added';
+    const { result } = await publishBook(d, cat.books.length + ready.indexOf(d));
+    if (result === 'added') await remove('drafts', d.isbn);
+    return result;
   });
   const pick = (kind) => ready.filter((_, i) => (results[i].value ?? 'failed') === kind);
   if (pick('added').length) updateTag(CATALOGUE_TAG);
@@ -325,8 +277,9 @@ export async function saveBook(f) {
   const typed = book.cover;
   if (book.cover !== before?.cover) book.cover = await keepCover(book.cover);
   // A finished draft keeps Claude's look at its cover, if it is still the same picture.
-  const draftCheck = !editing && (await getDraft(isbn13(text(f, 'draft', 30)) || '-'))?.coverCheck;
-  if (book.cover && draftCheck?.cover === typed) book.coverCheck = { ...draftCheck, cover: book.cover };
+  const draft = !editing && (await getDraft(isbn13(text(f, 'draft', 30)) || '-'));
+  if (book.cover && draft?.coverCheck?.cover === typed) book.coverCheck = { ...draft.coverCheck, cover: book.cover };
+  if (draft?.work && draft.isbn === book.isbn) book.work = draft.work; // Open Library's id for the book, for duplicate checks
   if (editing) {
     if (!(await update('books', editing, book))) return { error: 'That book no longer exists.' };
     if (before?.cover !== book.cover) await dropCover(before?.cover);
@@ -352,9 +305,10 @@ export async function deleteBook(f) {
   if (list) return { error: `This book is in the list “${list.title}”. Take it out of the list first.` };
   const issue = (await getIssues()).find((i) => uses(i.picks));
   if (issue) return { error: `This book is in newsletter issue ${issue.number}, so it can’t be deleted.` };
-  const cover = (await getCatalogue()).books.find((b) => b.slug === slug)?.cover;
+  const book = (await getCatalogue()).books.find((b) => b.slug === slug);
   await remove('books', slug);
-  await dropCover(cover);
+  await dropCover(book?.cover);
+  await rememberRemoved(book); // so the book engine never adds it again
   updateTag(CATALOGUE_TAG);
   redirect('/admin/books?deleted=1');
 }
@@ -475,4 +429,67 @@ export async function emailPreview(f) {
   const issue = (await getIssues()).find((i) => i.number === Number(f.get('id')));
   if (!issue) return { error: 'That issue no longer exists.' };
   return (await sendPreview(issue, `newsletter-preview/${randomUUID()}`)) ? { ok: 'Sent. Check your inbox.' } : { error: 'The preview could not be sent. Please try again later.' };
+}
+
+// The book engine (see lib/engine-core.js).
+export async function runEngineNow() {
+  await requireAdmin();
+  if (!engineReady()) return { error: 'The database is not set up.' };
+  let run;
+  try { run = await runBookEngine({ trigger: 'manual', refresh: () => updateTag(CATALOGUE_TAG) }); } catch (err) {
+    console.error('Engine run failed:', err?.name, err?.message);
+    return { error: 'The engine stopped with an error. Please try again in a few minutes.' };
+  }
+  revalidatePath('/admin/engine');
+  return run.skipped ? { error: run.note } : { ok: describeRun(run) };
+}
+
+export async function saveEngine(f) {
+  await requireAdmin();
+  const perWeek = Math.round(Number(f.get('perWeek')));
+  if (!Number.isFinite(perWeek) || perWeek < 0 || perWeek > 30) return { error: 'Please choose between 0 and 30 books a week.' };
+  await saveEngineSettings({ perWeek, autoPublish: f.get('autoPublish') === 'on' });
+  revalidatePath('/admin/engine');
+  return { ok: perWeek ? `Saved. The engine adds up to ${perWeek} book${perWeek === 1 ? '' : 's'} a week${f.get('autoPublish') === 'on' ? '' : ', as drafts for you to publish'}.` : 'Saved. The engine is paused.' };
+}
+
+const WISH_MAX = 300;
+
+export async function addWishes(f) {
+  await requireAdmin();
+  const cat = await getCatalogue();
+  const wanted = parseTitles(String(f.get('titles') ?? '').slice(0, 60000), cat.languages);
+  if (!wanted.length) return { error: 'Please paste at least one line, such as “Raag Darbari — Shrilal Shukla”.' };
+  if (wanted.length > WISH_MAX) return { error: `That is ${wanted.length} lines. Please add up to ${WISH_MAX} at a time.` };
+  const noAuthor = wanted.filter((w) => !w.author);
+  if (noAuthor.length) return { error: `Please add the author after a dash, such as “Godaan — Premchand”, on these lines:\n${noAuthor.map((w) => w.line).slice(0, 10).join('\n')}` };
+  const waiting = await getWishlist();
+  const onSite = wanted.filter((w) => cat.books.some((b) => sameBook(w, b)));
+  const fresh = [];
+  for (const w of wanted) if (!onSite.includes(w) && !waiting.concat(fresh).some((x) => sameBook(w, x))) fresh.push(w);
+  if (fresh.length) await addToWishlist(fresh);
+  revalidatePath('/admin/engine');
+  const lines = [`Added ${fresh.length} book${fresh.length === 1 ? '' : 's'} to the wishlist.`];
+  if (onSite.length) lines.push(`Already on the site: ${named(onSite)}.`);
+  const again = wanted.length - fresh.length - onSite.length;
+  if (again) lines.push(`${again} already on the wishlist.`);
+  return { ok: lines.join('\n') };
+}
+
+export async function removeWish(f) {
+  await requireAdmin();
+  await removeFromWishlist(text(f, 'id', 60));
+  redirect('/admin/engine');
+}
+
+export async function undoEngineRun(f) {
+  await requireAdmin();
+  const [{ lists }, issues] = await Promise.all([getCatalogue(), getIssues()]);
+  const inUse = (slug) => lists.some((l) => l.items.some(([s]) => s === slug)) || issues.some((i) => i.picks.some(([s]) => s === slug));
+  const r = await undoRun(text(f, 'id', 60), { refresh: () => updateTag(CATALOGUE_TAG), inUse });
+  if (!r) return { error: 'That run was already undone.' };
+  revalidatePath('/admin/engine');
+  const lines = [`Took ${r.removed.length} book${r.removed.length === 1 ? '' : 's'} off the site${r.removed.length ? `: ${r.removed.join('; ')}` : ''}. The engine won’t add them again.`];
+  if (r.kept.length) lines.push(`Kept, because they are in a list or a newsletter issue: ${r.kept.join('; ')}.`);
+  return { ok: lines.join('\n') };
 }

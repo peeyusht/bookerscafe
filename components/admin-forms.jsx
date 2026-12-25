@@ -2,15 +2,20 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 // Submits to a server action without clearing the fields, so a mistake never loses typing.
-export function ActionForm({ action, label, busy = 'Saving…', small = false, wide = false, children }) {
+export function ActionForm({ action, label, busy = 'Saving…', small = false, wide = false, clear = false, children }) {
   const [msg, setMsg] = useState({});
   const [pending, start] = useTransition();
   function onSubmit(e) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const f = new FormData(form);
     setMsg({});
     start(async () => {
-      try { setMsg((await action(f)) ?? {}); } catch (err) {
+      try {
+        const r = (await action(f)) ?? {};
+        if (clear && r.ok) form.reset(); // done with what was typed, as with the wishlist
+        setMsg(r);
+      } catch (err) {
         if (String(err?.digest).startsWith('NEXT_')) throw err; // a redirect after saving
         setMsg({ error: 'Something went wrong. Your typing is still here; please try again.' });
       }
