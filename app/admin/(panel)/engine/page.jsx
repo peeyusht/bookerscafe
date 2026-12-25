@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
-import { getDrafts } from '@/lib/catalogue';
-import { RUN_DAYS, addedThisWeek, nextRun } from '@/lib/engine-core';
-import { engineReady, getEngineSettings, getRuns, getWishlist } from '@/lib/engine';
+import { getCatalogue, getDrafts } from '@/lib/catalogue';
+import { DRAFTS_MAX, EVERY_HOURS, RUN_DAYS, addedSince, dayStart, fastStart, nextRun, weekStart } from '@/lib/engine-core';
+import { engineReady, getEngineSettings, getRuns, getRunsSince, getWishlist } from '@/lib/engine';
 import { aiReady } from '@/lib/suggest';
 import { AdminHead } from '@/components/admin-ui';
 import { ActionForm } from '@/components/admin-forms';
@@ -18,28 +18,41 @@ export default async function Engine() {
   await requireAdmin();
   if (!engineReady()) return (<><AdminHead kicker="Catalogue" title="Book engine" /><p className="card">The engine needs the database. Set MONGODB_URI in Vercel.</p></>);
   const now = new Date();
-  const [settings, runs, wish, drafts] = await Promise.all([getEngineSettings(), getRuns(12), getWishlist(), getDrafts()]);
-  const week = addedThisWeek(runs, now);
+  const [settings, runs, recent, wish, drafts, { books }] = await Promise.all([getEngineSettings(), getRuns(12), getRunsSince(weekStart(now)), getWishlist(), getDrafts(), getCatalogue()]);
+  const fast = fastStart(settings, books.length);
+  const added = fast ? addedSince(recent, dayStart(now)) : addedSince(recent, weekStart(now));
   const waiting = drafts.filter((d) => d.engine?.reason);
-  const next = nextRun(now);
+  const next = nextRun(now, fast);
+  const paused = fast ? false : !settings.perWeek;
   return (<>
     <AdminHead kicker="Catalogue" title="Book engine" more={['/admin/books', 'All books and drafts']} />
 
+    {fast && (
+      <section className="card dark topupband">
+        <div style={{ flex: '1 1 420px' }}>
+          <p className="eyebrow">Fast start</p>
+          <h2>{books.length} of {settings.goal} books</h2>
+          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={settings.goal} aria-valuenow={books.length}><span style={{ width: `${Math.min(100, (books.length / settings.goal) * 100)}%` }} /></div>
+          <p style={{ margin: '6px 0 0' }}>{settings.perDay} books a day, every {EVERY_HOURS} hours, until the site has {settings.goal}: about {Math.ceil((settings.goal - books.length) / settings.perDay)} more days. Then {settings.perWeek} a week.</p>
+        </div>
+      </section>
+    )}
+
     <div className="statgrid">
-      <div className="card stat blue"><p className="eyebrow muted">Added this week</p><p className="statnum">{week}<span className="muted small"> of {settings.perWeek}</span></p><p className="muted small" style={{ margin: 0 }}>Week starts Monday</p></div>
-      <div className="card stat orange"><p className="eyebrow muted">Waiting for you</p><p className="statnum">{waiting.length}</p><p className="muted small" style={{ margin: 0 }}>Books that failed a check</p></div>
+      <div className="card stat blue"><p className="eyebrow muted">Added {fast ? 'today' : 'this week'}</p><p className="statnum">{added}<span className="muted small"> of {fast ? settings.perDay : settings.perWeek}</span></p><p className="muted small" style={{ margin: 0 }}>{fast ? 'Day starts at midnight' : 'Week starts Monday'}</p></div>
+      <div className="card stat orange"><p className="eyebrow muted">Waiting for you</p><p className="statnum">{waiting.length}</p><p className="muted small" style={{ margin: 0 }}>{waiting.length >= DRAFTS_MAX ? `Full: books that fail a check aren’t kept` : `Books that failed a check (keeps up to ${DRAFTS_MAX})`}</p></div>
       <div className="card stat green"><p className="eyebrow muted">Wishlist</p><p className="statnum">{wish.length}</p><p className="muted small" style={{ margin: 0 }}>Titles still to add</p></div>
-      <div className="card stat navy"><p className="eyebrow muted">Next run</p><p className="statnum small-stat">{settings.perWeek && next ? when(next) : 'Paused'}</p><p className="muted small" style={{ margin: 0 }}>Every {RUN_DAYS.map((d) => DAYS[d]).join(' and ')}, 8 am</p></div>
+      <div className="card stat navy"><p className="eyebrow muted">Next run</p><p className="statnum small-stat">{!paused && next ? when(next) : 'Paused'}</p><p className="muted small" style={{ margin: 0 }}>{fast ? `Every ${EVERY_HOURS} hours` : `Every ${RUN_DAYS.map((d) => DAYS[d]).join(' and ')}, 8 am`}</p></div>
     </div>
 
     <div className="dashcols">
       <section className="card">
         <h2>How it works</h2>
         <ol className="enginesteps">
-          <li><strong>Ideas.</strong> Titles from your wishlist first, then Claude’s ideas: on Mondays the theme of the week, on Thursdays the languages and genres the site has least of.</li>
+          <li><strong>Ideas.</strong> Titles from your wishlist first, then Claude’s ideas: each run takes the next theme in turn, including the language and the genre the site has least of.</li>
           <li><strong>No duplicates.</strong> Each book is compared with the site and the drafts by ISBN, by title and author, by Open Library’s record for the book (the same for every edition), and by Claude, who knows translated titles. Books you deleted are never added again.</li>
           <li><strong>Checked.</strong> It must be found in Open Library or Google Books, Claude fills in the genre, moods and summary, and Claude looks at the cover. A wrong cover is swapped for another edition’s.</li>
-          <li><strong>Published</strong> when every check passes{settings.autoPublish ? '' : ' (now off: books wait in drafts)'}. Anything else waits in drafts with the reason. Every run can be undone below.</li>
+          <li><strong>Published</strong> when every check passes{settings.autoPublish ? '' : ' (now off: books wait in drafts)'}. Anything else waits in drafts with the reason. Every run can be undone below. You get one email a day, at 8 am.</li>
         </ol>
         {aiReady() ? (
           <ActionForm action={runEngineNow} label="Run now (up to 5 books)" busy="The engine is working… (up to 4 minutes)" small><span /></ActionForm>
@@ -49,14 +62,25 @@ export default async function Engine() {
       <section className="card">
         <h2>Settings</h2>
         <ActionForm action={saveEngine} label="Save settings" small>
-          <label className="field">Books a week (0 pauses the engine)
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 10 }}>
+            <legend style={{ fontWeight: 700, marginBottom: 6 }}>Fast start</legend>
+            <div className="row" style={{ gap: 12 }}>
+              <label className="field">Books a day
+                <input className="input" type="number" name="perDay" min={0} max={100} defaultValue={settings.perDay} style={{ maxWidth: 120 }} />
+              </label>
+              <label className="field">Until the site has
+                <input className="input" type="number" name="goal" min={0} max={20000} step={50} defaultValue={settings.goal} style={{ maxWidth: 140 }} />
+              </label>
+            </div>
+          </fieldset>
+          <label className="field">Then, books a week (0 pauses the engine)
             <input className="input" type="number" name="perWeek" min={0} max={30} defaultValue={settings.perWeek} style={{ maxWidth: 120 }} />
           </label>
           <label className="row" style={{ gap: 8, alignItems: 'center' }}>
             <input type="checkbox" name="autoPublish" defaultChecked={settings.autoPublish} />
             Publish books that pass every check
           </label>
-          <p className="muted small" style={{ margin: 0 }}>Each scheduled run adds up to half the week’s books. “Run now” adds up to 5 more.</p>
+          <p className="muted small" style={{ margin: 0 }}>Set books a day to 0 to stop the fast start. “Run now” adds up to 5 more at any time.</p>
         </ActionForm>
       </section>
     </div>

@@ -446,11 +446,20 @@ export async function runEngineNow() {
 
 export async function saveEngine(f) {
   await requireAdmin();
-  const perWeek = Math.round(Number(f.get('perWeek')));
-  if (!Number.isFinite(perWeek) || perWeek < 0 || perWeek > 30) return { error: 'Please choose between 0 and 30 books a week.' };
-  await saveEngineSettings({ perWeek, autoPublish: f.get('autoPublish') === 'on' });
+  const num = (key, max) => { const n = Math.round(Number(f.get(key))); return Number.isFinite(n) && n >= 0 && n <= max ? n : null; };
+  const perWeek = num('perWeek', 30);
+  const perDay = num('perDay', 100);
+  const goal = num('goal', 20000);
+  if (perWeek === null) return { error: 'Please choose between 0 and 30 books a week.' };
+  if (perDay === null) return { error: 'Please choose between 0 and 100 books a day.' };
+  if (goal === null) return { error: 'Please choose a number of books up to 20,000.' };
+  const autoPublish = f.get('autoPublish') === 'on';
+  await saveEngineSettings({ perWeek, perDay, goal, autoPublish });
   revalidatePath('/admin/engine');
-  return { ok: perWeek ? `Saved. The engine adds up to ${perWeek} book${perWeek === 1 ? '' : 's'} a week${f.get('autoPublish') === 'on' ? '' : ', as drafts for you to publish'}.` : 'Saved. The engine is paused.' };
+  const { books } = await getCatalogue();
+  const how = autoPublish ? '' : ', as drafts for you to publish';
+  if (perDay && goal > books.length) return { ok: `Saved. The engine adds up to ${perDay} books a day${how} until the site has ${goal}, then ${perWeek} a week.` };
+  return { ok: perWeek ? `Saved. The engine adds up to ${perWeek} book${perWeek === 1 ? '' : 's'} a week${how}.` : 'Saved. The engine is paused.' };
 }
 
 const WISH_MAX = 300;

@@ -26,7 +26,7 @@
       "function": "api/newsletter/preview"
     },
     "book-engine": {
-      "schedule": "0 8 * * 1,4",
+      "schedule": "0 */2 * * *",
       "timezone": "Asia/Kolkata",
       "function": "api/books/engine"
     }
