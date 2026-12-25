@@ -54,7 +54,7 @@ export default async function ImportBooks() {
     </section>
     </div>
 
-    <p className="muted" style={{ margin: 0 }}>Every Monday morning, Claude also adds about a dozen drafts on a theme of the week and emails you to review them.</p>
+    <p className="muted" style={{ margin: 0 }}>The <Link href="/admin/engine">book engine</Link> also adds books by itself every Monday and Thursday, from its wishlist and Claude’s ideas.</p>
     <p style={{ margin: 0 }}><Link href="/admin/books">See drafts to publish</Link>. Check each draft’s cover there before publishing.</p>
   </>);
 }

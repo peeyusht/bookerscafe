@@ -11,7 +11,7 @@
         }
       ]
     },
-    "app/api/books/topup/route.js": {
+    "app/api/books/engine/route.js": {
       "experimentalTriggers": [
         {
           "type": "schedule/v1beta"
@@ -25,10 +25,10 @@
       "timezone": "Asia/Kolkata",
       "function": "api/newsletter/preview"
     },
-    "books-topup": {
-      "schedule": "0 8 * * 1",
+    "book-engine": {
+      "schedule": "0 8 * * 1,4",
       "timezone": "Asia/Kolkata",
-      "function": "api/books/topup"
+      "function": "api/books/engine"
     }
   }
 }
