@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
 import { getCatalogue, getDrafts, getIssues } from '@/lib/catalogue';
 import { coverStatus } from '@/lib/covers';
-import { addedThisWeek, nextRun } from '@/lib/engine-core';
-import { getEngineSettings, getRuns } from '@/lib/engine';
+import { addedSince, dayStart, fastStart, nextRun, weekStart } from '@/lib/engine-core';
+import { getEngineSettings, getRunsSince } from '@/lib/engine';
 import { issueDate, nextIssue } from '@/lib/newsletter';
 import { countConfirmed } from '@/lib/subscribers';
 import { Thumb } from '@/components/admin-ui';
@@ -12,7 +12,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default async function Admin() {
   await requireAdmin();
-  const [{ books, lists }, issues, next, readers, drafts, engine, runs] = await Promise.all([getCatalogue(), getIssues(), nextIssue(), countConfirmed(), getDrafts(), getEngineSettings(), getRuns(20)]);
+  const [{ books, lists }, issues, next, readers, drafts, engine, runs] = await Promise.all([getCatalogue(), getIssues(), nextIssue(), countConfirmed(), getDrafts(), getEngineSettings(), getRunsSince(weekStart(new Date()))]);
   const count = (items, s) => items.filter((b) => coverStatus(b) === s).length;
   const flagged = count(books, 'flagged') + count(drafts, 'flagged');
   const unchecked = count(books, 'unchecked') + count(drafts, 'unchecked');
@@ -33,7 +33,8 @@ export default async function Admin() {
   ].filter(Boolean);
   const newest = books.slice(-5).reverse();
   const now = new Date();
-  const run = nextRun(now);
+  const fast = fastStart(engine, books.length);
+  const run = nextRun(now, fast);
   return (<>
     <div className="adminhead">
       <div>
@@ -77,8 +78,8 @@ export default async function Admin() {
     <section className="card dark topupband">
       <div style={{ flex: '1 1 420px' }}>
         <p className="eyebrow">Book engine</p>
-        <h2>{engine.perWeek ? `${addedThisWeek(runs, now)} of ${engine.perWeek} books added this week` : 'The engine is paused'}</h2>
-        <p style={{ margin: '6px 0 0' }}>{engine.perWeek && run ? `Next run ${run.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}, 8 am. ` : ''}It takes books from your wishlist and Claude’s ideas, checks each one for duplicates, details and cover, and {engine.autoPublish ? 'publishes the ones that pass' : 'leaves them in drafts for you'}.</p>
+        <h2>{fast ? `${addedSince(runs, dayStart(now))} of ${engine.perDay} books added today · ${books.length} of ${engine.goal} on the site` : engine.perWeek ? `${addedSince(runs, weekStart(now))} of ${engine.perWeek} books added this week` : 'The engine is paused'}</h2>
+        <p style={{ margin: '6px 0 0' }}>{(fast || engine.perWeek) && run ? `Next run ${run.toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}. ` : ''}It takes books from your wishlist and Claude’s ideas, checks each one for duplicates, details and cover, and {engine.autoPublish ? 'publishes the ones that pass' : 'leaves them in drafts for you'}.</p>
       </div>
       <Link href="/admin/engine" className="btn btn-accent">Open the engine</Link>
     </section>
